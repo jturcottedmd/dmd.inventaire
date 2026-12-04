@@ -601,7 +601,7 @@ function moveTile(id, dir){
 // l'appareil affiche bien la dernière version ou une copie gardée par le cache
 // hors ligne. (Avant, on affichait la date du jour : une copie vieille de deux ans
 // affichait donc elle aussi la date du jour, et l'indicateur ne servait à rien.)
-const APP_VERSION = '2026-11-20c';
+const APP_VERSION = '2026-12-04a';
 
 // ================== RENDU ==================
 function render(){
@@ -2191,6 +2191,32 @@ html,body{margin:0;padding:0;background:var(--asphalt);color:var(--paper);font-f
 .tr-dest{ background:var(--asphalt-2); border:2px solid var(--line); border-radius:8px; padding:10px 12px; margin-bottom:6px; cursor:pointer; }
 .tr-dest:active{ border-color:var(--safety-yellow); }
 .tr-dest-t{ font-weight:700; font-size:15px; }
+/* Nouveau projet (4 déc. 2026) */
+.team-chip.team-add{ font-size:22px; font-weight:800; padding:0 16px; color:var(--safety-yellow); border-color:var(--safety-yellow); }
+/* Lien « Achat neuf de cet article » (4 déc. 2026) */
+.delete-link.achat-link{ color:#5fd068; }
+/* Mode Réorganiser (PC, admin — 4 déc. 2026) */
+.org-bandeau{ display:flex; align-items:center; gap:12px; padding:10px 14px; margin:8px 0; border:2px solid var(--safety-yellow); border-radius:8px; color:var(--safety-yellow); font-size:16px; }
+.org-bandeau .btn{ margin-left:auto; width:auto; padding:8px 16px; }
+.org-outils, .org-sel{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:8px 0; }
+.org-outils .btn, .org-sel .btn{ width:auto; padding:8px 14px; min-height:40px; }
+.org-sel{ position:sticky; top:0; z-index:5; background:var(--asphalt); padding:8px 0; border-bottom:1px solid var(--line); }
+.org-sel select{ padding:8px 10px; font-size:15px; border-radius:6px; border:1.5px solid var(--line); background:var(--asphalt-2); color:var(--paper); max-width:260px; }
+.org-sel #orgNb{ font-weight:700; min-width:150px; }
+.org-entete{ display:flex; align-items:center; gap:10px; margin:16px 0 4px; padding:6px 10px; background:var(--asphalt-2); border-left:4px solid var(--safety-orange); border-radius:6px; font-weight:800; text-transform:uppercase; letter-spacing:.5px; }
+.org-entete .org-nom-sec{ flex:1 1 auto; }
+.org-petit{ width:auto !important; padding:4px 10px !important; min-height:32px !important; font-size:14px; }
+.org-ligne{ display:flex; align-items:center; gap:10px; padding:7px 10px 7px 18px; border-bottom:1px solid var(--line); cursor:pointer; }
+.org-ligne:hover{ background:var(--asphalt-2); }
+.org-ligne.coche{ background:rgba(240,180,0,0.12); }
+.org-ligne input, .org-entete input{ width:18px; height:18px; accent-color:var(--safety-yellow); }
+.org-ligne .org-nom{ flex:1 1 auto; }
+.org-fixe{ font-size:12px; color:var(--paper-dim); border:1px solid var(--line); border-radius:10px; padding:1px 8px; }
+/* En mode Réorganiser sur PC, la page s'élargit pour travailler à l'aise. */
+#app.org-large{ max-width:1100px; }
+.org-outils .btn, .org-sel .btn, .org-bandeau .btn, .org-petit{ flex:0 0 auto; font-size:13.5px; text-transform:none; letter-spacing:0; white-space:nowrap; }
+.org-liste{ columns:2 420px; column-gap:28px; }
+.org-bloc{ break-inside:avoid; margin-bottom:6px; }
 /* Achat d'un article neuf (20 nov. 2026) */
 .achat-case{ display:flex; align-items:center; gap:10px; min-height:44px; padding:6px 12px; margin-bottom:10px; border:2px solid var(--safety-yellow); border-radius:8px; color:var(--safety-yellow); font-weight:700; font-size:16px; cursor:pointer; }
 .achat-case input{ width:22px; height:22px; accent-color:var(--safety-yellow); }
@@ -2633,10 +2659,10 @@ function estGrandeSection(it){ return !!(it && it.header && it.sec); }
    Une sous-section compte ses propres articles ; une grande section compte
    ceux de toutes ses sous-sections. `estVisible(it, i)` dit ce qui compte —
    la vue par équipe masque en plus les machines non cochées. */
-function comptesEntetes(items, estVisible){
+function comptesEntetes(items, estVisible, cat){
   const n = {};
   let grande = null;
-  groupesParSection(items).forEach(g => {
+  groupesParSection(items, cat || currentCat).forEach(g => {
     if(!g.head) return;                       // articles avant tout en-tête : pas de badge
     let c = 0;
     g.items.forEach(({ it, i }) => { if(estVisible(it, i)) c++; });
@@ -2656,13 +2682,68 @@ let saveTimer = null;
    elle doit être la première sous la main. Un onglet nommé ici et qui
    n'existe pas est simplement ignoré : rien à nettoyer si on le supprime. */
 const CAT_ORDER_TETE = ['custom_chantier'];
+/* 4 déc. 2026 (Jay) : les onglets sont en ORDRE ALPHABÉTIQUE, comme les
+   articles ; DÉPART reste en tête (et 🚚 Transport juste après, voir renderTabs).
+   Un onglet supprimé (inv:organisation, seulement s'il était vide) disparaît. */
 function allCatKeys(){
   const perso = customCats.map(c => c.key);
   const tete  = CAT_ORDER_TETE.filter(k => perso.includes(k));
-  const reste = perso.filter(k => !tete.includes(k));
-  return tete.concat(BASE_CAT_KEYS, reste);
+  const reste = BASE_CAT_KEYS.concat(perso.filter(k => !tete.includes(k)))
+    .filter(k => !ongletSupprime(k));
+  reste.sort((a, b) => catLabel(a).localeCompare(catLabel(b), 'fr', { sensitivity:'base', numeric:true }) || (a < b ? -1 : 1));
+  return tete.concat(reste);
 }
+/* ---- Organisation des onglets et des sous-sections (4 déc. 2026) ----
+   inv:organisation = {
+     onglets:   { <onglet>: { label?, supprime? } },
+     sections:  { <onglet>: { <nom interne de l'en-tête>: { label?, supprime? } } },
+     placement: { <onglet>: { <clé d'article>: "<nom interne de la sous-section>" } } }
+   Une COUCHE posée par-dessus le catalogue, comme inv:renommages : aucun tableau
+   (RAW_DATA, inv:extra:*, inventaires) n'est réordonné ni raccourci (règle 5).
+   Écrite seulement à partir de la copie serveur relue juste avant (règle 1). */
+const ORGA_KEY = 'inv:organisation';
+let organisation = { onglets:{}, sections:{}, placement:{} };
+function normOrga(o){
+  o = (o && typeof o === 'object' && !Array.isArray(o)) ? o : {};
+  ['onglets', 'sections', 'placement'].forEach(k => { if(!o[k] || typeof o[k] !== 'object' || Array.isArray(o[k])) o[k] = {}; });
+  return o;
+}
+async function loadOrganisation(){
+  try{
+    const r = await window.storage.get(ORGA_KEY, true);
+    organisation = normOrga(r && r.value ? JSON.parse(r.value) : null);
+    marquerLecture(ORGA_KEY, true);
+  }catch(e){ organisation = normOrga(null); marquerLecture(ORGA_KEY, false); }
+}
+async function modifierOrganisationServeur(modif){
+  let r;
+  try{ r = await window.storage.get(ORGA_KEY, true); }
+  catch(e){ return { ok:false, msg:'La réception n\'a pas permis de relire l\'organisation des onglets.\n\nRien n\'a été changé — réessaie dans un instant.' }; }
+  let srv;
+  try{ srv = normOrga(r && r.value ? JSON.parse(r.value) : null); }
+  catch(e){ return { ok:false, msg:'L\'organisation des onglets en ligne est illisible.\n\nRien n\'a été changé.' }; }
+  const refus = modif(srv);
+  if(refus) return { ok:false, msg:refus };
+  try{ await window.storage.set(ORGA_KEY, JSON.stringify(srv), true); }
+  catch(e){ return { ok:false, msg:'L\'enregistrement n\'est pas passé (réception).\n\nRien n\'a été changé — réessaie dans un instant.' }; }
+  organisation = srv;
+  marquerLecture(ORGA_KEY, true);
+  return { ok:true };
+}
+function nomInterneSection(it){ return String((it && it.name) || '').replace(/\n/g, ' ').trim(); }
+function ongletSupprime(cat){ const o = organisation.onglets[cat]; return !!(o && o.supprime); }
+function nomSection(cat, interne){
+  const s = organisation.sections[cat] && organisation.sections[cat][interne];
+  return (s && s.label) || interne;
+}
+function sectionSupprimee(cat, interne){
+  const s = organisation.sections[cat] && organisation.sections[cat][interne];
+  return !!(s && s.supprime);
+}
+function placementDe(cat, cle){ const p = organisation.placement[cat]; return p ? p[cle] : undefined; }
 function catLabel(cat){
+  const _o = organisation.onglets[cat];
+  if(_o && _o.label) return _o.label;
   if(RAW_DATA[cat]) return RAW_DATA[cat].label;
   const c = customCats.find(c => c.key === cat);
   return c ? c.label : cat;
@@ -3324,32 +3405,51 @@ function inventaireAZero(it, s){
    Un article ajouté porte `section` = le nom de l'en-tête choisi à l'ajout ; il
    est donc dessiné là, et non à la fin de l'onglet comme avant.
    Renvoie [{ head:{it,i}|null, items:[{it,i}] }] dans l'ordre des en-têtes. */
-function groupesParSection(items){
+function groupesParSection(items, cat){
   const groupes = [];
   const parNom = new Map();
   let courant = { head:null, items:[] };
   groupes.push(courant);
   const orphelins = [];
+  // 4 déc. 2026 : la sous-section peut aussi venir de inv:organisation (placement
+  // posé par « Réorganiser »), par clé d'article. Pas pour DÉPART.
+  const orga = !!cat && cat !== CAT_LISTE;
+  const cles = orga ? catalogueCat(cat).cles : null;
 
   items.forEach((it, i) => {
     if(it.header){
       courant = { head:{ it, i }, items:[] };
       groupes.push(courant);
-      parNom.set(String(it.name || '').replace(/\n/g,' ').trim(), courant);
+      parNom.set(nomInterneSection(it), courant);
       return;
     }
+    const place = orga ? placementDe(cat, cles[i]) : undefined;
     // Un article ajouté avec une sous-section explicite est mis de côté : on ne
     // sait pas encore si son en-tête a déjà été rencontré.
-    if(it.section) orphelins.push({ it, i });
+    if(place || it.section) orphelins.push({ it, i, sec: place || it.section, place: !!place });
     else courant.items.push({ it, i });
   });
 
   orphelins.forEach(e => {
-    const g = parNom.get(String(e.it.section).replace(/\n/g,' ').trim());
-    (g || groupes[groupes.length - 1]).items.push(e);   // section disparue -> dernier groupe, comme avant
+    let g = parNom.get(String(e.sec).replace(/\n/g,' ').trim());
+    if(!g && e.place && e.it.section) g = parNom.get(String(e.it.section).replace(/\n/g,' ').trim());
+    (g || groupes[groupes.length - 1]).items.push({ it:e.it, i:e.i });   // section disparue -> dernier groupe, comme avant
   });
 
-  return groupes.filter(g => g.head || g.items.length);
+  let out = groupes.filter(g => g.head || g.items.length);
+  if(orga){
+    // Sous-section supprimée (seulement permis quand elle était vide) : on ne
+    // la dessine plus tant qu'elle reste vide.
+    out = out.filter(g => !(g.head && !g.items.length && sectionSupprimee(cat, nomInterneSection(g.head.it))));
+    // Ordre ALPHABÉTIQUE des sous-sections, comme les articles (Jay, 4 déc. 2026).
+    // Les articles placés avant tout en-tête restent en tête.
+    const sans = out.filter(g => !g.head), avec = out.filter(g => g.head);
+    avec.sort((a, b) =>
+      nomSection(cat, nomInterneSection(a.head.it)).localeCompare(nomSection(cat, nomInterneSection(b.head.it)), 'fr', { sensitivity:'base', numeric:true }) ||
+      (a.head.i - b.head.i));
+    out = sans.concat(avec);
+  }
+  return out;
 }
 
 /* Ordre d'affichage normal : rouge en haut, puis jaune, puis le reste dans
@@ -3358,7 +3458,7 @@ function groupesParSection(items){
 function orderedItemsWithPriority(items, st, cat){
   cat = cat || currentCat;
   const out = [];
-  groupesParSection(items).forEach(g => {
+  groupesParSection(items, cat).forEach(g => {
     if(g.head) out.push({ it:g.head.it, i:g.head.i, header:true });
     g.items
       .map((e, idx) => {
@@ -3389,7 +3489,7 @@ function orderedItemsWithPriority(items, st, cat){
 function orderedItemsForReorder(items, cat){
   cat = cat || currentCat;
   const out = [];
-  groupesParSection(items).forEach(g => {
+  groupesParSection(items, cat).forEach(g => {
     if(g.head) out.push({ it:g.head.it, i:g.head.i, header:true });
     g.items
       .map((e, idx) => ({ e:{ it:e.it, i:e.i, header:false }, idx, rang:rangManuel(cat, e.i), nom:(e.it.name||'').replace(/\n/g,' ') }))
@@ -3407,7 +3507,7 @@ function orderedItemsForReorder(items, cat){
    qu'un déplacement ne réécrive pas silencieusement l'ordre de tout l'onglet. */
 async function deplacerArticle(cat, index, sens){
   const items = itemsFor(cat);
-  const groupe = groupesParSection(items).find(g => g.items.some(e => e.i === index));
+  const groupe = groupesParSection(items, cat).find(g => g.items.some(e => e.i === index));
   if(!groupe) return false;
 
   const rangs = groupe.items
@@ -3576,6 +3676,89 @@ function openArchivesModal(){
     if(await archiverEquipe(id, false)){ renderTeamBar(); renderList(); }
     openArchivesModal();
   });
+}
+/* ---- Nouveau projet (4 déc. 2026) ----
+   Admin seulement. Dans l'Inventaire, l'essentiel : n° de projet (= nom de
+   l'onglet), contremaître, adresse. Le reste (contacts sur place, etc.) se
+   remplit dans la tuile Infos équipe.
+   Écritures : inv:teams (relu juste avant, par modifierEquipesServeur), puis
+   la fiche inv:info:<id> au format { projet, contremaitre, adresse }.
+   L'id est neuf (« ch_… ») : jamais réutilisé, jamais renommé. */
+function contremaitresConnus(){
+  const vus = new Map();
+  const ajouter = n => { const t = String(n || '').trim(); if(t && !vus.has(normNomAchat(t))) vus.set(normNomAchat(t), t); };
+  try{ ((prevuListe && prevuListe.contremaitres) || []).forEach(c => ajouter(c && (c.nom || c))); }catch(e){}
+  Object.keys(teamInfo).forEach(id => ajouter(teamInfo[id] && teamInfo[id].contremaitre));
+  return Array.from(vus.values()).sort((a, b) => a.localeCompare(b, 'fr', { sensitivity:'base' }));
+}
+async function openNouveauProjetModal(){
+  if(!isAdmin){ alert('Ajouter un projet est réservé à l\'administrateur.'); return; }
+  await Promise.all(teams.map(t => loadTeamInfo(t.id)));
+  const box = document.getElementById('modalBox');
+  box.innerHTML = `
+    <h3>Nouveau projet</h3>
+    <div class="field">
+      <label>N° de projet *</label>
+      <input type="text" id="npProjet" inputmode="numeric" placeholder="ex: 2095" autocomplete="off">
+      <div class="verif-hint">C'est le nom de l'onglet du projet.</div>
+    </div>
+    <div class="field">
+      <label>Contremaître *</label>
+      <input type="text" id="npContre" placeholder="Nom du contremaître" autocomplete="off">
+      <div class="suggestions" id="npContreSugg"></div>
+    </div>
+    <div class="field">
+      <label>Adresse *</label>
+      <input type="text" id="npAdresse" placeholder="ex: 90 boul. Anjou, Châteauguay" autocomplete="off">
+    </div>
+    <div class="verif-hint" style="margin-bottom:14px;">Les autres infos (contacts sur place, téléphones, titres) se remplissent dans la tuile <b>Infos équipe</b>.</div>
+    <div class="modal-actions">
+      <button class="btn btn-cancel" id="npAnnuler">Annuler</button>
+      <button class="btn btn-confirm" id="npCreer">Créer le projet</button>
+    </div>`;
+  document.getElementById('overlay').classList.add('show');
+  document.getElementById('npAnnuler').onclick = closeModal;
+  const connus = contremaitresConnus();
+  const champC = document.getElementById('npContre');
+  const sugg = document.getElementById('npContreSugg');
+  const dessiner = () => {
+    const q = champC.value.trim();
+    const res = q ? connus.filter(n => matchesSearch(n, q) && normNomAchat(n) !== normNomAchat(q)).slice(0, 12) : [];
+    if(!res.length){ sugg.classList.remove('show'); sugg.innerHTML = ''; return; }
+    sugg.innerHTML = res.map(n => `<div class="suggestion" data-nom="${escapeAttr(n)}"><span class="suggestion-name">${highlightMatch(n, q)}</span></div>`).join('');
+    sugg.classList.add('show');
+    sugg.querySelectorAll('.suggestion').forEach(el => el.addEventListener('click', () => { champC.value = el.dataset.nom; dessiner(); }));
+  };
+  champC.addEventListener('input', dessiner);
+  document.getElementById('npCreer').onclick = async (ev) => {
+    const bt = ev.currentTarget;
+    if(bt.disabled) return;
+    const projet = document.getElementById('npProjet').value.trim().replace(/^#/, '');
+    const contremaitre = champC.value.trim();
+    const adresse = document.getElementById('npAdresse').value.trim();
+    if(!projet){ alert('Inscris le n° de projet.'); document.getElementById('npProjet').focus(); return; }
+    if(!contremaitre){ alert('Inscris le contremaître.'); champC.focus(); return; }
+    if(!adresse){ alert('Inscris l\'adresse.'); document.getElementById('npAdresse').focus(); return; }
+    const n = normNomAchat(projet);
+    const pris = teams.find(t => normNomAchat(t.label) === n || normNomAchat((teamInfo[t.id] || {}).projet) === n);
+    if(pris){ alert('Le projet « ' + projet + ' » existe déjà' + (estArchive(pris) ? ' (dans les 🗄 Archives)' : '') + ' : « ' + pris.label + ' ».'); return; }
+    bt.disabled = true; bt.textContent = 'Création…';
+    try{
+      const id = 'ch_' + Date.now().toString(36);
+      const res = await modifierEquipesServeur(srv => {
+        if(srv.some(t => t && (t.id === id || normNomAchat(t.label) === n))) return 'Le projet « ' + projet + ' » vient d\'être créé ailleurs. Rien n\'a été changé.';
+        srv.push({ id, label: projet });
+        return null;
+      });
+      if(!res.ok){ alert(res.msg); return; }
+      const fiche = { projet, contremaitre, adresse };
+      try{ await window.storage.set('inv:info:' + id, JSON.stringify(fiche), true); teamInfo[id] = fiche; }
+      catch(e){ alert('Le projet « ' + projet + ' » est créé, mais sa fiche (contremaître, adresse) n\'a pas pu être enregistrée (réception).\n\nComplète-la dans la tuile Infos équipe.'); }
+      closeModal();
+      await allerAEquipe(id);
+    } finally { bt.disabled = false; bt.textContent = 'Créer le projet'; }
+  };
+  setTimeout(() => { const el = document.getElementById('npProjet'); if(el) el.focus(); }, 50);
 }
 async function confirmerArchivage(id){
   if(!confirm('Archiver « ' + teamLabel(id) + ' » ?\n\n' +
@@ -4581,7 +4764,8 @@ async function publishMachineCatalog(){
         nom: nomAffiche('MACHINERIE', i),
         cle: cleArticleAt('MACHINERIE', i),
         cat: it.mtype || 'Machinerie', gas: !!it.gas, vf: !!it.vf,
-        serie: (it.serie || '').trim(), plaque: (it.plaque || '').trim()
+        serie: (it.serie || '').trim(), plaque: (it.plaque || '').trim(),
+        annee: (it.annee || '').toString().trim()
       });
     });
     await window.storage.set('inv:machineCatalog', JSON.stringify({ machines, maj:new Date().toISOString() }), true);
@@ -4811,6 +4995,15 @@ function renderTeamBar(){
   // depuis « 🗄 Archives », marqué comme tel.
   const _vis = equipesVisibles();
   const _liste = (currentTeam !== 'TOTAL' && estArchive(currentTeam)) ? _vis.concat([equipeDe(currentTeam)]) : _vis;
+  // « + » : nouveau projet (admin), à gauche des onglets de projet (4 déc. 2026).
+  if(isAdmin){
+    const plus = document.createElement('div');
+    plus.className = 'team-chip team-add';
+    plus.textContent = '+';
+    plus.title = 'Nouveau projet';
+    plus.onclick = openNouveauProjetModal;
+    bar.appendChild(plus);
+  }
   _liste.forEach(t => {
     const _arch = estArchive(t);
     const chip = document.createElement('div');
@@ -5413,6 +5606,9 @@ function renderList(){
     return;
   }
   dessinerBarreEnvoi();   // enlève la barre « Envoyer vers » hors de l'onglet
+  const _app = document.getElementById('app');
+  if(_app) _app.classList.toggle('org-large', !!orgMode && estGrandEcran());
+  if(orgMode){ renderOrganisation(); renderFooter(); return; }
   if(currentTeam === 'TOTAL') renderTotalList();
   else renderTeamList();
   avisListeDepart();
@@ -5503,7 +5699,14 @@ function renderMachineSelection(){
       renderTeamList();
       renderTabs();
     } finally { bt.disabled = false; bt.textContent = libelle; }
-  };
+  };  // Machine achetée (4 déc. 2026) : aussi depuis l'écran de sélection.
+  if(isAdmin){
+    const machBtn = document.createElement('button');
+    machBtn.className = 'add-item-btn';
+    machBtn.textContent = '+ Ajouter une machine (achat)';
+    machBtn.onclick = openAjoutMachineModal;
+    listEl.appendChild(machBtn);
+  }
 }
 
 /* Écran « changer l'ordre ».
@@ -5536,7 +5739,7 @@ function renderReorderList(){
     if(it.header){
       const label = document.createElement('div');
       label.className = 'section-label ' + (estGrandeSection(it) ? 'niveau1' : 'niveau2');
-      label.innerHTML = '<span class="sec-name">' + escapeHtml(it.name) + '</span>';
+      label.innerHTML = '<span class="sec-name">' + escapeHtml(nomSection(cat, nomInterneSection(it))) + '</span>';
       listEl.appendChild(label);
       return;
     }
@@ -5631,7 +5834,7 @@ function renderTeamList(){
        !isMachineActive(currentTeam, currentCat, cleArticleAt(currentCat, ni))) return false;
     return true;
   };
-  const compteurs = comptesEntetes(items, compteVisible);
+  const compteurs = comptesEntetes(items, compteVisible, currentCat);
   let curHeaderName = null, curCollapsed = false, grandeRepliee = false;
   orderedItemsWithPriority(items, st).forEach(({ it, i }) => {
     if(it.header){
@@ -5650,7 +5853,7 @@ function renderTeamList(){
       label.className = 'section-label ' + (grande ? 'niveau1' : 'niveau2') +
                         ((grande ? grandeRepliee : curCollapsed) ? ' collapsed' : '');
       label.innerHTML = '<span class="sec-arrow">▾</span>' +
-        '<span class="sec-name">' + escapeHtml(it.name) + '</span>' +
+        '<span class="sec-name">' + escapeHtml(nomSection(currentCat, nomInterneSection(it))) + '</span>' +
         '<span class="sec-count">' + (compteurs[i] || 0) + '</span>';
       label.onclick = () => { toggleSection(currentCat, it.name); renderList(); };
       listEl.appendChild(label);
@@ -5899,6 +6102,7 @@ function renderTeamList(){
       ${isExtra
           ? (isAdmin ? '<div class="delete-link" data-del-item="1">🔑 Supprimer cet article (admin)</div>' : '')
           : (isAdmin ? '<div class="delete-link" data-del-base="1">🔑 Supprimer cet article (admin)</div>' : '')}
+      ${achatNeufPermisPourArticle(it) ? '<div class="delete-link achat-link" data-achat-neuf="1">➕ Achat neuf de cet article</div>' : ''}
     `;
     card.appendChild(body);
     listEl.appendChild(card);
@@ -6140,6 +6344,15 @@ function renderTeamList(){
           renderList();
         });
       }
+      // Achat neuf de CET article (4 déc. 2026) : le formulaire « Article neuf ? »,
+      // case cochée et article déjà choisi.
+      const achatLink = body.querySelector('[data-achat-neuf]');
+      if(achatLink){
+        achatLink.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openAddItemModal({ achatIdx: i });
+        });
+      }
       // Admin : renommer n'importe quel article, pour toutes les équipes
       const renameLink = body.querySelector('[data-rename-item]');
       if(renameLink){
@@ -6245,11 +6458,26 @@ function renderTeamList(){
     addBtn.textContent = '+ Ajouter un article';
     addBtn.onclick = openAddItemModal;
     listEl.appendChild(addBtn);
+    // Machine achetée (4 déc. 2026) : admin, onglet Machinerie seulement.
+    if(isAdmin && isSelectCat(currentCat)){
+      const machBtn = document.createElement('button');
+      machBtn.className = 'add-item-btn';
+      machBtn.textContent = '+ Ajouter une machine (achat)';
+      machBtn.onclick = openAjoutMachineModal;
+      listEl.appendChild(machBtn);
+    }
     const ordreBtn = document.createElement('button');
     ordreBtn.className = 'add-item-btn';
     ordreBtn.textContent = '↕ Changer l\'ordre des articles';
     ordreBtn.onclick = () => { reorderMode = true; openIndex = null; renderList(); };
     listEl.appendChild(ordreBtn);
+    if(isAdmin && estGrandEcran() && currentCat !== CAT_LISTE){
+      const orgBtn = document.createElement('button');
+      orgBtn.className = 'add-item-btn org-entree';
+      orgBtn.textContent = '🗂 Réorganiser les onglets et sous-sections (PC)';
+      orgBtn.onclick = () => { orgMode = true; reorderMode = false; openIndex = null; orgSel = new Set(); renderList(); };
+      listEl.appendChild(orgBtn);
+    }
     if(isAdmin){
       const corbeille = document.createElement('button');
       corbeille.className = 'add-item-btn';
@@ -6318,7 +6546,7 @@ function renderTotalList(){
   // articles ajoutés vont sous leur sous-section, et l'ordre manuel remplace
   // l'alphabétique. La priorité, elle, est la pire de toutes les équipes.
   const orderedTotal = [];
-  groupesParSection(items).forEach(g => {
+  groupesParSection(items, currentCat).forEach(g => {
     if(g.head) orderedTotal.push({ it:g.head.it, i:g.head.i, header:true });
     g.items
       .map((e, idx) => ({
@@ -6335,7 +6563,7 @@ function renderTotalList(){
       .forEach(x => orderedTotal.push(x.e));
   });
 
-  const compteursT = comptesEntetes(items, (nx, ni) => !isItemHiddenAt(currentCat, ni));
+  const compteursT = comptesEntetes(items, (nx, ni) => !isItemHiddenAt(currentCat, ni), currentCat);
   let curHeaderNameT = null, curCollapsedT = false, grandeReplieeT = false;
   orderedTotal.forEach(({ it, i }) => {
     if(it.header){
@@ -6355,7 +6583,7 @@ function renderTotalList(){
       label.className = 'section-label ' + (grandeT ? 'niveau1' : 'niveau2') +
                         ((grandeT ? grandeReplieeT : curCollapsedT) ? ' collapsed' : '');
       label.innerHTML = '<span class="sec-arrow">▾</span>' +
-        '<span class="sec-name">' + escapeHtml(it.name) + '</span>' +
+        '<span class="sec-name">' + escapeHtml(nomSection(currentCat, nomInterneSection(it))) + '</span>' +
         '<span class="sec-count">' + count + '</span>';
       label.onclick = () => { toggleSection(currentCat, it.name); renderList(); };
       listEl.appendChild(label);
@@ -6565,8 +6793,11 @@ function highlightMatch(name, query){
 
 function buildSuggestions(query){
   // Cherche dans TOUTES les catégories (base + lourd + personnalisées, actuelles et futures)
+  // SAUF DÉPART (4 déc. 2026, Jay) : on n'y modifie rien, et ses articles passaient
+  // en premier devant le vrai onglet où on compte.
   const results = [];
   allCatKeys().forEach(cat => {
+    if(cat === CAT_LISTE) return;
     const items = itemsFor(cat);
     items.forEach((it, idx) => {
       if(it.header) return;
@@ -7194,9 +7425,20 @@ function openAddCategoryModal(){
     const nameInput = document.getElementById('newCatName');
     const name = nameInput.value.trim();
     if(!name) { nameInput.focus(); return; }
+    // Pas deux onglets du même nom (4 déc. 2026) ; et la liste des onglets est
+    // relue juste avant d'écrire (avant : réécrite à l'aveugle, règle 1).
+    if(allCatKeys().some(k => normNomAchat(catLabel(k)) === normNomAchat(name))){ alert('Un onglet « ' + name + ' » existe déjà.'); nameInput.focus(); return; }
     const key = 'custom_' + Date.now();
-    customCats.push({key, label: name});
-    await saveCustomCats();
+    let r;
+    try{ r = await window.storage.get('inv:customCats', true); }
+    catch(e){ alert('La réception n\'a pas permis de relire la liste des onglets.\n\nL\'onglet n\'a PAS été créé.'); return; }
+    let srvCats;
+    try{ srvCats = (r && r.value) ? JSON.parse(r.value) : []; }catch(e){ srvCats = null; }
+    if(!Array.isArray(srvCats)){ alert('La liste des onglets en ligne est illisible.\n\nL\'onglet n\'a PAS été créé.'); return; }
+    srvCats.push({key, label: name});
+    try{ await window.storage.set('inv:customCats', JSON.stringify(srvCats), true); }
+    catch(e){ alert('Enregistrement impossible (réception). L\'onglet n\'a PAS été créé.'); return; }
+    customCats = srvCats;
     extraItems[key] = [];
     currentCat = key;
     openIndex = null;
@@ -7209,7 +7451,7 @@ function openAddCategoryModal(){
     renderTabs();
     renderList();
   };
-  setTimeout(() => document.getElementById('newCatName').focus(), 50);
+  setTimeout(() => { const el = document.getElementById('newCatName'); if(el) el.focus(); }, 50);
 }
 
 // Ajoute un nouvel extincteur numéroté au registre (catégorie S.S.T.).
@@ -7247,7 +7489,404 @@ async function addExtincteur(){
 // Les sous-sections d'un onglet sont les lignes marquées « en-tête » (PAREMENT,
 // BLOC, HIVER…). Un article appartient à l'en-tête qui le précède dans la liste.
 function sectionsFor(cat){
-  return itemsFor(cat).filter(it => it && it.header).map(it => (it.name || '').replace(/\n/g,' ').trim()).filter(Boolean);
+  const noms = itemsFor(cat).filter(it => it && it.header).map(it => (it.name || '').replace(/\n/g,' ').trim()).filter(Boolean);
+  if(cat === CAT_LISTE) return noms;
+  return noms.filter((n, k) => noms.indexOf(n) === k && !sectionSupprimee(cat, n))
+    .sort((a, b) => nomSection(cat, a).localeCompare(nomSection(cat, b), 'fr', { sensitivity:'base', numeric:true }));
+}
+
+/* ==================================================================
+   MODE « RÉORGANISER » — PC, admin (4 déc. 2026, demande de Jay)
+   ==================================================================
+   Cocher des articles et les déplacer vers une autre sous-section ou un autre
+   onglet ; ajouter / renommer / supprimer des sous-sections et des onglets ;
+   renommer / supprimer des articles. Tri toujours alphabétique.
+   Règles :
+   - rien n'est réordonné ni retiré des tableaux (RAW_DATA, inv:extra:*) : les
+     noms, suppressions et placements vivent dans inv:organisation (règle 5) ;
+   - un déplacement vers un AUTRE onglet crée l'article à la fin de l'onglet
+     d'arrivée, recopie la case de chaque équipe sous sa nouvelle clé, met
+     l'ancien à la corbeille et vide son ancienne case ;
+   - tout ce qui est écrit est relu juste avant ; une lecture ratée = rien (règle 1) ;
+   - DÉPART et la Machinerie ne se réorganisent pas ici ; les machines,
+     extincteurs et harnais ne changent pas d'onglet (fiches spéciales). */
+let orgMode = false;
+let orgSel = new Set();
+let orgSelCat = null;
+function estGrandEcran(){ try{ return window.matchMedia('(min-width: 900px)').matches; }catch(e){ return (window.innerWidth || 0) >= 900; } }
+function raisonFixe(it){
+  if(!it) return 'introuvable';
+  if(it.noQty || it.selectable || it.mtype) return 'machine';
+  if(it.ext) return 'extincteur (registre)';
+  if(it.harnais || it.etatOptions) return 'fiche spéciale';
+  return '';
+}
+function clesPour(items){
+  const vus = {}, cles = [];
+  items.forEach(it => { const n = itemNameKey(it); vus[n] = (vus[n] || 0) + 1; cles.push(vus[n] === 1 ? n : n + ' #' + vus[n]); });
+  return cles;
+}
+function articlesVisiblesDuGroupe(cat, g){ return g.items.filter(e => !isItemHiddenAt(cat, e.i)); }
+function quitterOrganisation(){ orgMode = false; orgSel = new Set(); renderTabs(); renderList(); }
+
+function renderOrganisation(){
+  const listEl = document.getElementById('list');
+  listEl.innerHTML = '';
+  const cat = currentCat;
+  if(orgSelCat !== cat){ orgSel = new Set(); orgSelCat = cat; }
+  const bandeau = document.createElement('div');
+  bandeau.className = 'org-bandeau';
+  bandeau.innerHTML = '🗂 <b>Réorganiser</b> — onglet « ' + escapeHtml(catLabel(cat)) + ' »' +
+    '<button class="btn btn-confirm" id="orgFin">✓ Terminer</button>';
+  listEl.appendChild(bandeau);
+  document.getElementById('orgFin').onclick = quitterOrganisation;
+  if(!isAdmin){ orgMode = false; renderList(); return; }
+  if(cat === CAT_LISTE || isSelectCat(cat)){
+    const m = document.createElement('div');
+    m.className = 'empty-msg';
+    m.textContent = cat === CAT_LISTE ? 'DÉPART ne se réorganise pas ici (il suit la liste de départ).' : 'La Machinerie ne se réorganise pas ici.';
+    listEl.appendChild(m);
+    return;
+  }
+  // Onglet et sous-sections
+  const outils = document.createElement('div');
+  outils.className = 'org-outils';
+  outils.innerHTML =
+    '<button class="btn btn-cancel" id="orgNvOnglet">+ Nouvel onglet</button>' +
+    '<button class="btn btn-cancel" id="orgRenOnglet">✎ Renommer l\'onglet</button>' +
+    '<button class="btn btn-cancel" id="orgSupOnglet">🗑 Supprimer l\'onglet</button>' +
+    '<button class="btn btn-cancel" id="orgNvSection">+ Nouvelle sous-section</button>';
+  listEl.appendChild(outils);
+  document.getElementById('orgNvOnglet').onclick = openAddCategoryModal;
+  document.getElementById('orgRenOnglet').onclick = () => renommerOnglet(cat);
+  document.getElementById('orgSupOnglet').onclick = () => supprimerOnglet(cat);
+  document.getElementById('orgNvSection').onclick = () => nouvelleSousSection(cat);
+
+  // Barre de la sélection
+  const dests = allCatKeys().filter(k => k !== CAT_LISTE && !isSelectCat(k));
+  const sel = document.createElement('div');
+  sel.className = 'org-sel';
+  sel.innerHTML =
+    '<span id="orgNb"></span>' +
+    '<label>Déplacer vers :</label>' +
+    '<select id="orgCat">' + dests.map(k => '<option value="' + escapeAttr(k) + '"' + (k === cat ? ' selected' : '') + '>' + escapeHtml(catLabel(k)) + '</option>').join('') + '</select>' +
+    '<select id="orgSec"></select>' +
+    '<button class="btn btn-confirm" id="orgGo">Déplacer</button>' +
+    '<button class="btn btn-cancel" id="orgRen">✎ Renommer</button>' +
+    '<button class="btn btn-cancel" id="orgDel">🗑 Supprimer</button>';
+  listEl.appendChild(sel);
+  const majSec = () => {
+    const d = document.getElementById('orgCat').value;
+    const secs = sectionsFor(d);
+    document.getElementById('orgSec').innerHTML = secs.length
+      ? secs.map(x => '<option value="' + escapeAttr(x) + '">' + escapeHtml(nomSection(d, x)) + '</option>').join('')
+      : '<option value="">(pas de sous-section)</option>';
+  };
+  const majNb = () => {
+    const n = orgSel.size;
+    document.getElementById('orgNb').textContent = n ? n + ' article' + (n > 1 ? 's' : '') + ' coché' + (n > 1 ? 's' : '') : 'Coche des articles';
+    ['orgGo', 'orgDel'].forEach(id => { document.getElementById(id).disabled = !n; });
+    document.getElementById('orgRen').disabled = n !== 1;
+  };
+  document.getElementById('orgCat').onchange = majSec;
+  majSec();
+  document.getElementById('orgGo').onclick = async () => {
+    const idxs = Array.from(orgSel);
+    if(!idxs.length) return;
+    const d = document.getElementById('orgCat').value, sec = document.getElementById('orgSec').value;
+    const ok = d === cat ? await placerDansSection(cat, idxs, sec) : await deplacerVersOnglet(cat, idxs, d, sec);
+    if(ok){ orgSel = new Set(); renderTabs(); renderList(); }
+  };
+  document.getElementById('orgRen').onclick = () => { const i = Array.from(orgSel)[0]; if(i != null) openRenameItemModal(cat, i); };
+  document.getElementById('orgDel').onclick = async () => { if(await supprimerArticles(cat, Array.from(orgSel))){ orgSel = new Set(); renderTabs(); renderList(); } };
+
+  // La liste, par sous-section, en ordre alphabétique (sur deux colonnes si la place le permet)
+  const items = itemsFor(cat);
+  const groupes = groupesParSection(items, cat);
+  const zone = document.createElement('div');
+  zone.className = 'org-liste';
+  listEl.appendChild(zone);
+  groupes.forEach(g => {
+    const vis = articlesVisiblesDuGroupe(cat, g)
+      .sort((a, b) => nomAffiche(cat, a.i).localeCompare(nomAffiche(cat, b.i), 'fr', { sensitivity:'base', numeric:true }));
+    if(!g.head && !vis.length) return;
+    const bloc = document.createElement('div');
+    bloc.className = 'org-bloc';
+    zone.appendChild(bloc);
+    const t = document.createElement('div');
+    t.className = 'org-entete';
+    const interne = g.head ? nomInterneSection(g.head.it) : '';
+    t.innerHTML = '<label class="org-tout"><input type="checkbox"' + (vis.length && vis.every(e => orgSel.has(e.i)) ? ' checked' : '') + (vis.length ? '' : ' disabled') + '></label>' +
+      '<span class="org-nom-sec">' + escapeHtml(g.head ? nomSection(cat, interne) : '(sans sous-section)') + '</span>' +
+      '<span class="sec-count">' + vis.length + '</span>' +
+      (g.head ? '<button class="btn btn-cancel org-petit" data-ren-sec="1">✎</button>' +
+                (vis.length ? '' : '<button class="btn btn-cancel org-petit" data-sup-sec="1">🗑</button>') : '');
+    bloc.appendChild(t);
+    t.querySelector('.org-tout input').onchange = (ev) => {
+      vis.forEach(e => { if(ev.target.checked) orgSel.add(e.i); else orgSel.delete(e.i); });
+      renderOrganisation();
+    };
+    const bRen = t.querySelector('[data-ren-sec]'); if(bRen) bRen.onclick = () => renommerSousSection(cat, interne);
+    const bSup = t.querySelector('[data-sup-sec]'); if(bSup) bSup.onclick = () => supprimerSousSection(cat, interne);
+    vis.forEach(e => {
+      const l = document.createElement('label');
+      l.className = 'org-ligne' + (orgSel.has(e.i) ? ' coche' : '');
+      const r = raisonFixe(e.it);
+      l.innerHTML = '<input type="checkbox"' + (orgSel.has(e.i) ? ' checked' : '') + '>' +
+        '<span class="org-nom">' + escapeHtml(nomAffiche(cat, e.i)) + '</span>' +
+        (r ? '<span class="org-fixe" title="Reste dans cet onglet">' + escapeHtml(r) + '</span>' : '');
+      l.querySelector('input').onchange = (ev) => {
+        if(ev.target.checked) orgSel.add(e.i); else orgSel.delete(e.i);
+        l.classList.toggle('coche', ev.target.checked);
+        majNb();
+      };
+      bloc.appendChild(l);
+    });
+  });
+  majNb();
+}
+
+// Même onglet : seulement le placement d'affichage (inv:organisation.placement).
+async function placerDansSection(cat, idxs, sec){
+  const cles = idxs.map(i => cleArticleAt(cat, i)).filter(Boolean);
+  const res = await modifierOrganisationServeur(srv => {
+    if(!srv.placement[cat]) srv.placement[cat] = {};
+    cles.forEach(c => { if(sec) srv.placement[cat][c] = sec; else delete srv.placement[cat][c]; });
+    if(!Object.keys(srv.placement[cat]).length) delete srv.placement[cat];
+    return null;
+  });
+  if(!res.ok){ alert(res.msg); return false; }
+  if(sec) collapsedSections.delete(sectionKey(cat, sec));
+  return true;
+}
+
+// Autre onglet : l'article change vraiment d'onglet, avec les cases de toutes les équipes.
+async function deplacerVersOnglet(src, idxs, dst, sec){
+  if(!isAdmin){ alert('Réservé à l\'administrateur.'); return false; }
+  if(src === dst) return placerDansSection(src, idxs, sec);
+  if([src, dst].some(k => k === CAT_LISTE || isSelectCat(k))){ alert('DÉPART et la Machinerie ne se réorganisent pas ici.'); return false; }
+  const RIEN = '\n\nRien n\'a été déplacé — réessaie dans un instant.';
+  // Catalogues frais des deux onglets et de la corbeille
+  await Promise.all([ loadExtraItems(src), loadExtraItems(dst), loadHiddenItems() ]);
+  if(lectureRatee('inv:extra:' + src) || lectureRatee('inv:extra:' + dst) || lectureRatee('inv:hiddenItems')){
+    alert('La réception n\'a pas permis de relire les listes d\'articles.' + RIEN); return false;
+  }
+  const itemsSrc = itemsFor(src), clesSrc = catalogueCat(src).cles;
+  const lots = idxs.map(i => ({ i, it: itemsSrc[i], cle: clesSrc[i], nom: nomAffiche(src, i) }))
+    .filter(l => l.it && !l.it.header && !isItemHiddenAt(src, l.i));
+  if(!lots.length) return false;
+  const fixes = lots.filter(l => raisonFixe(l.it));
+  if(fixes.length){
+    alert('Ces articles ne changent pas d\'onglet (fiche spéciale) :\n\n' + fixes.map(l => '• ' + l.nom + ' — ' + raisonFixe(l.it)).join('\n') +
+          '\n\nDécoche-les, ou déplace-les seulement dans une sous-section de « ' + catLabel(src) + ' ».');
+    return false;
+  }
+  for(const l of lots){
+    const d = nomDejaPris(l.nom, { cat: src, i: l.i });
+    if(d){ alert('« ' + l.nom + ' » existe déjà : « ' + nomAffiche(d.cat, d.i) + ' », onglet ' + catLabel(d.cat) + '.\n\nPas de doublon : rien n\'a été déplacé.'); return false; }
+  }
+  const nomsSel = lots.map(l => normNomAchat(l.nom));
+  if(nomsSel.some((n, k) => nomsSel.indexOf(n) !== k)){ alert('Deux articles cochés portent le même nom : renomme-en un d\'abord.'); return false; }
+  if(!confirm('Déplacer ' + lots.length + ' article' + (lots.length > 1 ? 's' : '') + ' de « ' + catLabel(src) + ' » vers « ' + catLabel(dst) + ' »' +
+              (sec ? ' › ' + nomSection(dst, sec) : '') + ' ?\n\nLes quantités de toutes les équipes suivent.')) return false;
+
+  // 1) Inventaires de toutes les équipes, relus (les deux onglets)
+  const equipes = teams.map(t => t.id);
+  const lus = {};
+  for(const t of equipes){
+    lus[t] = {};
+    for(const c of [src, dst]){
+      let r;
+      try{ r = await window.storage.get('inv:' + t + ':' + c, true); }
+      catch(e){ alert('La réception n\'a pas permis de relire l\'inventaire de ' + teamLabel(t) + ' (' + catLabel(c) + ').' + RIEN); return false; }
+      let arr;
+      try{ arr = (r && r.value) ? JSON.parse(r.value) : []; }catch(e){ arr = null; }
+      if(!Array.isArray(arr)){ alert('L\'inventaire de ' + teamLabel(t) + ' (' + catLabel(c) + ') est illisible.' + RIEN); return false; }
+      lus[t][c] = arr;
+    }
+  }
+  const avecCles = arr => arr.some(e => e && e._c);
+  const parCle = arr => { const m = new Map(); arr.forEach(e => { if(e && e._c && !m.has(e._c)) m.set(e._c, e); }); return m; };
+  const plan = [];
+  for(const t of equipes){
+    const a = lus[t][src];
+    if(a.length && !avecCles(a)){
+      // Ancien format (rangé par position) : accepté seulement s'il n'y a rien à déplacer.
+      if(lots.some(l => !etatVide(a[l.i]))){ alert(teamLabel(t) + ' : l\'onglet « ' + catLabel(src) + ' » est encore à l\'ancien format.' + RIEN); return false; }
+      continue;
+    }
+    const m = parCle(a);
+    const cases = lots.map(l => ({ l, c: m.get(l.cle) })).filter(x => x.c && !etatVide(x.c));
+    if(!cases.length) continue;
+    const b = lus[t][dst];
+    if(b.length && !avecCles(b)){ alert(teamLabel(t) + ' : l\'onglet « ' + catLabel(dst) + ' » est encore à l\'ancien format.' + RIEN); return false; }
+    plan.push({ t, m, cases });
+  }
+
+  // Le catalogue d'arrivée tel qu'il sera : on calcule les clés à l'avance.
+  const nouveaux = lots.map(l => {
+    const n = { name: l.nom, header:false, ident: l.it.ident || '', comment: l.it.comment || '', custom:true };
+    if(sec) n.section = sec;
+    ['loc', 'vf', 'test', 'testMois'].forEach(k => { if(l.it[k] !== undefined) n[k] = l.it[k]; });
+    return n;
+  });
+  const futurs = itemsFor(dst).concat(nouveaux);
+  const clesFuturs = clesPour(futurs);
+  const base = itemsFor(dst).length;
+  lots.forEach((l, k) => { l.cleDst = clesFuturs[base + k]; });
+  const par = deviceUserLabel() || 'Administrateur', now = Date.now();
+
+  // 2) Cases d'arrivée, alignées sur le catalogue d'arrivée. Tant que l'article
+  //    n'existe pas, ces cases restent invisibles : un échec ici ne montre rien.
+  for(const p of plan){
+    const mDst = parCle(lus[p.t][dst]);
+    p.cases.forEach(x => mDst.set(x.l.cleDst, Object.assign({}, x.c, { _c: x.l.cleDst, _by: par, _at: now })));
+    const arr = futurs.map((it, i) => mDst.get(clesFuturs[i]) || Object.assign(defaultItemState(it), { _c: clesFuturs[i] }));
+    try{ await window.storage.set('inv:' + p.t + ':' + dst, JSON.stringify(arr), true); }
+    catch(e){ alert('Enregistrement impossible pour ' + teamLabel(p.t) + ' (réception).' + RIEN); return false; }
+  }
+  // 3) Les articles, à la FIN de l'onglet d'arrivée (règle 5)
+  if(!extraItems[dst]) extraItems[dst] = [];
+  const avantLen = extraItems[dst].length;
+  nouveaux.forEach(n => extraItems[dst].push(n));
+  if(!(await saveExtraItems(dst))){ extraItems[dst].length = avantLen; invaliderCles(dst); return false; }
+  // 4) Les anciens à la corbeille
+  const avantH = Array.isArray(hiddenItems[src]) ? hiddenItems[src].slice() : null;
+  if(!hiddenItems[src]) hiddenItems[src] = [];
+  lots.forEach(l => { if(hiddenItems[src].indexOf(l.cle) === -1) hiddenItems[src].push(l.cle); });
+  if(!(await saveHiddenItems())){
+    if(avantH) hiddenItems[src] = avantH; else delete hiddenItems[src];
+    alert('Les articles sont maintenant dans « ' + catLabel(dst) + ' », mais les anciens n\'ont pas pu être retirés de « ' + catLabel(src) + ' ».\n\nMets-les à la corbeille à la main (🗑) pour ne pas les compter deux fois.');
+  } else {
+    // 5) Les anciennes cases, vidées (déjà invisibles : l'article est à la corbeille)
+    const itemsS = itemsFor(src), clesS = catalogueCat(src).cles;
+    for(const p of plan){
+      p.cases.forEach(x => p.m.set(x.l.cle, Object.assign(defaultItemState(x.l.it), { _c: x.l.cle, _by: par, _at: now })));
+      const arr = itemsS.map((it, i) => p.m.get(clesS[i]) || Object.assign(defaultItemState(it), { _c: clesS[i] }));
+      try{ await window.storage.set('inv:' + p.t + ':' + src, JSON.stringify(arr), true); }
+      catch(e){ console.warn('vider ancienne case', p.t, e); }
+    }
+  }
+  // 6) Mémoire de cet appareil : on relira tout frais
+  equipes.forEach(t => {
+    [src, dst].forEach(c => {
+      const k = t + '|' + c;
+      if(perTeamState[t]) delete perTeamState[t][c];
+      delete dirtyIdx[k];
+      clearTimeout(saveTimers[k]);
+      oublierLecture('inv:' + t + ':' + c);
+    });
+    oublierRedCache(t);
+  });
+  invaliderCles(src); invaliderCles(dst);
+  if(currentTeam !== 'TOTAL') await ensureTeamCatLoaded(currentTeam, currentCat);
+  if(sec) collapsedSections.delete(sectionKey(dst, sec));
+  return true;
+}
+
+async function supprimerArticles(cat, idxs){
+  const lots = idxs.map(i => ({ i, cle: cleArticleAt(cat, i), nom: nomAffiche(cat, i) })).filter(l => l.cle);
+  if(!lots.length) return false;
+  if(!confirm('Supprimer ' + lots.length + ' article' + (lots.length > 1 ? 's' : '') + ' ?\n\n' + lots.slice(0, 12).map(l => '• ' + l.nom).join('\n') + (lots.length > 12 ? '\n…' : '') +
+              '\n\nIls disparaissent pour toutes les équipes, mais rien n\'est perdu : « 🗑 Articles supprimés » les remet.')) return false;
+  await loadHiddenItems();
+  if(lectureRatee('inv:hiddenItems')){ alert('La réception n\'a pas permis de relire la corbeille. Rien n\'a été supprimé.'); return false; }
+  const avant = Array.isArray(hiddenItems[cat]) ? hiddenItems[cat].slice() : null;
+  if(!hiddenItems[cat]) hiddenItems[cat] = [];
+  lots.forEach(l => { if(hiddenItems[cat].indexOf(l.cle) === -1) hiddenItems[cat].push(l.cle); });
+  if(await saveHiddenItems()){ oublierRedCache(); return true; }
+  if(avant) hiddenItems[cat] = avant; else delete hiddenItems[cat];
+  return false;
+}
+
+async function nouvelleSousSection(cat){
+  const nom = (prompt('Nom de la nouvelle sous-section — onglet « ' + catLabel(cat) + ' » :') || '').trim();
+  if(!nom) return;
+  const n = normNomAchat(nom);
+  const existe = itemsFor(cat).filter(it => it && it.header).map(nomInterneSection);
+  const visible = existe.find(x => !sectionSupprimee(cat, x) && normNomAchat(nomSection(cat, x)) === n);
+  if(visible){ alert('La sous-section « ' + nomSection(cat, visible) + ' » existe déjà dans cet onglet.'); return; }
+  // Une sous-section supprimée du même nom revient, plutôt que d'en créer une deuxième.
+  const ancienne = existe.find(x => sectionSupprimee(cat, x) && (normNomAchat(x) === n || normNomAchat(nomSection(cat, x)) === n));
+  if(ancienne){
+    const res = await modifierOrganisationServeur(srv => {
+      const s = (srv.sections[cat] = srv.sections[cat] || {});
+      s[ancienne] = Object.assign({}, s[ancienne] || {}); delete s[ancienne].supprime;
+      if(nom !== ancienne) s[ancienne].label = nom; else delete s[ancienne].label;
+      if(!Object.keys(s[ancienne]).length) delete s[ancienne];
+      return null;
+    });
+    if(!res.ok){ alert(res.msg); return; }
+    renderTabs(); renderList(); return;
+  }
+  await loadExtraItems(cat);
+  if(!extraItems[cat]) extraItems[cat] = [];
+  // En-tête ajouté À LA FIN de inv:extra (règle 5) ; l'ordre affiché est alphabétique.
+  extraItems[cat].push({ name: nom, header:true, ident:'', comment:'', custom:true });
+  if(!(await saveExtraItems(cat))){ extraItems[cat].pop(); invaliderCles(cat); return; }
+  await ajouterEtatToutesEquipes(cat, {});
+  renderTabs(); renderList();
+}
+async function renommerSousSection(cat, interne){
+  const actuel = nomSection(cat, interne);
+  const nom = (prompt('Nouveau nom de la sous-section « ' + actuel + ' » :', actuel) || '').trim();
+  if(!nom || nom === actuel) return;
+  const n = normNomAchat(nom);
+  const autre = itemsFor(cat).filter(it => it && it.header).map(nomInterneSection)
+    .find(x => x !== interne && !sectionSupprimee(cat, x) && normNomAchat(nomSection(cat, x)) === n);
+  if(autre){ alert('La sous-section « ' + nomSection(cat, autre) + ' » existe déjà dans cet onglet.'); return; }
+  const res = await modifierOrganisationServeur(srv => {
+    const s = (srv.sections[cat] = srv.sections[cat] || {});
+    s[interne] = Object.assign({}, s[interne] || {});
+    if(nom === interne) delete s[interne].label; else s[interne].label = nom;
+    if(!Object.keys(s[interne]).length) delete s[interne];
+    return null;
+  });
+  if(!res.ok){ alert(res.msg); return; }
+  renderTabs(); renderList();
+}
+async function supprimerSousSection(cat, interne){
+  const g = groupesParSection(itemsFor(cat), cat).find(x => x.head && nomInterneSection(x.head.it) === interne);
+  if(g && articlesVisiblesDuGroupe(cat, g).length){ alert('Cette sous-section contient encore des articles : déplace-les d\'abord.'); return; }
+  if(!confirm('Supprimer la sous-section « ' + nomSection(cat, interne) + ' » ?')) return;
+  const res = await modifierOrganisationServeur(srv => {
+    const s = (srv.sections[cat] = srv.sections[cat] || {});
+    s[interne] = Object.assign({}, s[interne] || {}, { supprime:true });
+    return null;
+  });
+  if(!res.ok){ alert(res.msg); return; }
+  renderTabs(); renderList();
+}
+async function renommerOnglet(cat){
+  if(cat === CAT_LISTE) return;
+  const actuel = catLabel(cat);
+  const nom = (prompt('Nouveau nom de l\'onglet « ' + actuel + ' » :', actuel) || '').trim();
+  if(!nom || nom === actuel) return;
+  if(allCatKeys().some(k => k !== cat && normNomAchat(catLabel(k)) === normNomAchat(nom))){ alert('Un onglet « ' + nom + ' » existe déjà.'); return; }
+  const res = await modifierOrganisationServeur(srv => {
+    srv.onglets[cat] = Object.assign({}, srv.onglets[cat] || {}, { label: nom });
+    return null;
+  });
+  if(!res.ok){ alert(res.msg); return; }
+  renderTabs(); renderList();
+}
+async function supprimerOnglet(cat){
+  if(cat === CAT_LISTE || isSelectCat(cat)) return;
+  const items = itemsFor(cat);
+  const reste = items.filter((it, i) => it && !it.header && !isItemHiddenAt(cat, i)).length;
+  if(reste){ alert('L\'onglet « ' + catLabel(cat) + ' » contient encore ' + reste + ' article' + (reste > 1 ? 's' : '') + ' : déplace-les ou supprime-les d\'abord.'); return; }
+  if(!confirm('Supprimer l\'onglet « ' + catLabel(cat) + ' » ?')) return;
+  const res = await modifierOrganisationServeur(srv => {
+    srv.onglets[cat] = Object.assign({}, srv.onglets[cat] || {}, { supprime:true });
+    return null;
+  });
+  if(!res.ok){ alert(res.msg); return; }
+  const cles = allCatKeys().filter(k => k !== CAT_LISTE);
+  currentCat = cles.indexOf('BASE') !== -1 ? 'BASE' : cles[0];
+  orgSel = new Set();
+  await rafraichirCatalogue(currentCat);
+  if(currentTeam !== 'TOTAL') await ensureTeamCatLoaded(currentTeam, currentCat);
+  renderTabs(); renderList();
 }
 
 /* ---- Achat d'un article neuf (20 nov. 2026) ----
@@ -7269,6 +7908,11 @@ function nombreSaisi(v){
   if(!/^\d*\.?\d+$/.test(t)) return NaN;
   return parseFloat(t);
 }
+// Lien « ➕ Achat neuf de cet article » : mêmes règles que la case, plus un article
+// qui se compte ; l'admin partout, les autres seulement sur leur propre chantier.
+function achatNeufPermisPourArticle(it){
+  return achatNeufPermisIci() && !!it && !it.header && !it.noQty && (isAdmin || (myTeam && myTeam === currentTeam));
+}
 function achatNeufPermisIci(){
   return !!currentTeam && currentTeam !== 'TOTAL' && currentCat !== CAT_LISTE &&
          !estTransport(currentCat) && !estArchive(currentTeam);
@@ -7280,6 +7924,14 @@ async function lireAchats(){
   try{ r = await window.storage.get(ACHATS_KEY, true); }catch(e){ return null; }
   if(!r || r.value == null) return [];
   try{ const v = JSON.parse(r.value); return Array.isArray(v) ? v : null; }catch(e){ return null; }
+}
+// Copie le n° de projet et l'adresse actuels du chantier dans l'achat (champs absents si vides).
+function copierChantierAchat(entree, equipe){
+  const inf = teamInfo[equipe] || {};
+  const projet = String(inf.projet || '').trim(), adresse = String(inf.adresse || '').trim();
+  if(projet) entree.projet = projet;
+  if(adresse && adresse !== '---') entree.adresse = adresse;
+  return entree;
 }
 async function ajouterAchat(entree){
   const v = await lireAchats();        // relu JUSTE avant d'écrire
@@ -7300,18 +7952,50 @@ async function creerArticleExtra(name, section, ident, comment){
   await ajouterEtatToutesEquipes(currentCat, {ident, comment});
   return true;
 }
+/* Anti-doublon (4 déc. 2026, Jay) : deux articles ne portent jamais le même nom,
+   dans aucun onglet (DÉPART à part : c'est une copie de la liste). Majuscules et
+   accents ne comptent pas. L'appli n'ajoute JAMAIS de numéro toute seule ; un
+   numéro voulu (« Harnais 7 ») se tape à la main et fait un nom différent.
+   Renvoie { cat, i } de l'article qui porte déjà ce nom, ou null. */
+function nomDejaPris(nom, sauf){
+  const n = normNomAchat(nom);
+  if(!n) return null;
+  const cats = BASE_CAT_KEYS.concat(customCats.map(c => c.key)).filter((k, j, a) => a.indexOf(k) === j && k !== CAT_LISTE);
+  for(const cat of cats){
+    const items = itemsFor(cat);
+    for(let i = 0; i < items.length; i++){
+      const it = items[i];
+      if(!it || it.header || isItemHiddenAt(cat, i)) continue;
+      if(sauf && sauf.cat === cat && sauf.i === i) continue;
+      const cle = cleArticleAt(cat, i);
+      const renomme = renommages[cat] && renommages[cat][cle];
+      if(normNomAchat(nomAffiche(cat, i)) === n || (!renomme && normNomAchat(itemNameKey(it)) === n)) return { cat, i };
+    }
+  }
+  return null;
+}
+function refusDoublon(nom, sauf){
+  const d = nomDejaPris(nom, sauf);
+  if(!d) return false;
+  alert('« ' + nom.trim() + ' » existe déjà : « ' + nomAffiche(d.cat, d.i) + ' », onglet ' + catLabel(d.cat) + '.\n\n' +
+        'Pas de doublon : utilise cet article, ou donne un nom différent (un numéro, si tu en veux un, se tape à la main).');
+  return true;
+}
 function normNomAchat(t){ return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); }
 async function inscrireAchatNeuf(bt, idxChoisi){
   const champ = id => document.getElementById(id);
   const name = champ('newItemName').value.trim();
   const qte = nombreSaisi(champ('achatQte').value);
-  const prix = nombreSaisi(champ('achatPrix').value);
+  // 4 déc. 2026 (Jay) : seule la quantité est obligatoire ; prix, date, remis à et
+  // fournisseur sont facultatifs (un champ vide n'est pas écrit).
+  const prixBrut = champ('achatPrix').value.trim();
+  const prix = prixBrut === '' ? null : nombreSaisi(prixBrut);
   const date = champ('achatDate').value;
   const remisA = champ('achatRemisA').value.trim();
+  const fournisseur = (champ('achatFourn') ? champ('achatFourn').value : '').trim();
   if(!(qte > 0)){ alert('Inscris la quantité achetée.'); champ('achatQte').focus(); return; }
-  if(!(prix >= 0) || champ('achatPrix').value.trim() === ''){ alert('Inscris le prix payé, à l\'unité (ex : 149,99).'); champ('achatPrix').focus(); return; }
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){ alert('Inscris la date d\'achat.'); champ('achatDate').focus(); return; }
-  if(!remisA){ alert('Inscris à qui l\'article a été remis.'); champ('achatRemisA').focus(); return; }
+  if(prix !== null && !(prix >= 0)){ alert('Prix illisible : inscris le prix payé à l\'unité (ex : 149,99), ou laisse vide.'); champ('achatPrix').focus(); return; }
+  if(date && !/^\d{4}-\d{2}-\d{2}$/.test(date)){ alert('Date d\'achat illisible.'); champ('achatDate').focus(); return; }
   if(!achatNeufPermisIci()){ alert('Un achat ne s\'inscrit pas ici (DÉPART, Total ou chantier archivé).'); return; }
   // Qui : sur son propre chantier ; l'admin, sur n'importe quel chantier non archivé.
   if(!isAdmin && !confirmForeignEdit(-1)) return;
@@ -7326,6 +8010,7 @@ async function inscrireAchatNeuf(bt, idxChoisi){
       if(normNomAchat(nomAffiche(currentCat, i)) === n || normNomAchat(itemNameKey(items[i])) === n){ idx = i; break; }
     }
   }
+  if(idx === null && refusDoublon(name)) return;
   if(idx !== null){
     const it = itemsFor(currentCat)[idx];
     if(!it || it.header){ alert('Article introuvable. Rien n\'a été écrit.'); return; }
@@ -7356,10 +8041,15 @@ async function inscrireAchatNeuf(bt, idxChoisi){
     const par = deviceUserLabel();
     const entree = {
       id: 'ach_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
-      le: new Date().toISOString(), date, prix, qte,
-      equipe, cat, cle: cleArticleAt(cat, idx), nom: nomAffiche(cat, idx),
-      remisA, par
+      le: new Date().toISOString(), type: 'article', qte,
+      equipe, cat, cle: cleArticleAt(cat, idx), nom: nomAffiche(cat, idx), par
     };
+    if(date) entree.date = date;
+    if(prix !== null) entree.prix = prix;
+    if(remisA) entree.remisA = remisA;
+    if(fournisseur) entree.fournisseur = fournisseur;
+    // Chantier au moment de l'achat (format BOSS du 4 déc. 2026).
+    copierChantierAchat(entree, equipe);
     // 3) L'achat d'abord (relu juste avant) : s'il ne passe pas, la quantité ne bouge pas.
     if(!(await ajouterAchat(entree))){
       alert((cree ? 'L\'article « ' + name + ' » est créé, mais l\'achat' : 'L\'achat') +
@@ -7385,7 +8075,8 @@ async function inscrireAchatNeuf(bt, idxChoisi){
   } finally { bt.disabled = false; bt.textContent = libelle; }
 }
 
-function openAddItemModal(){
+function openAddItemModal(pre){
+  pre = (pre && typeof pre === 'object' && !(pre instanceof Event)) ? pre : {};
   const box = document.getElementById('modalBox');
   const sections = sectionsFor(currentCat);
   // Sous-section proposée par défaut : celle qu'on est en train de regarder,
@@ -7413,17 +8104,21 @@ function openAddItemModal(){
           <input type="text" inputmode="decimal" id="achatQte" placeholder="ex: 2">
         </div>
         <div class="field ti-field">
-          <label>Prix payé ($, à l'unité) *</label>
+          <label>Prix payé ($, à l'unité)</label>
           <input type="text" inputmode="decimal" id="achatPrix" placeholder="ex: 149,99">
         </div>
       </div>
       <div class="field">
-        <label>Date d'achat *</label>
+        <label>Date d'achat</label>
         <input type="date" id="achatDate" value="${escapeAttr(dateLocaleAujourdhui())}">
       </div>
       <div class="field">
-        <label>Remis à (contremaître) *</label>
+        <label>Remis à (contremaître)</label>
         <input type="text" id="achatRemisA" value="${escapeAttr(String(infoCh.contremaitre || '').trim())}" placeholder="Nom de la personne">
+      </div>
+      <div class="field">
+        <label>Fournisseur</label>
+        <input type="text" id="achatFourn" placeholder="ex: Hilti, Home Depot…" autocomplete="off">
       </div>
     </div>` : ''}
     <div id="creerChamps">
@@ -7431,7 +8126,7 @@ function openAddItemModal(){
     <div class="field">
       <label>Sous-section</label>
       <select id="newItemSection" style="width:100%;padding:10px 12px;font-size:15px;border-radius:6px;border:1.5px solid var(--line);background:var(--asphalt);color:var(--paper);font-family:'Barlow',sans-serif;">
-        ${sections.map(s => `<option value="${escapeAttr(s)}" ${s === ouverte ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('')}
+        ${sections.map(s => `<option value="${escapeAttr(s)}" ${s === ouverte ? 'selected' : ''}>${escapeHtml(nomSection(currentCat, s))}</option>`).join('')}
       </select>
     </div>` : ''}
     <div class="field">
@@ -7483,6 +8178,14 @@ function openAddItemModal(){
     }));
   };
   if(caseAchat) caseAchat.addEventListener('change', majAchat);
+  // Ouvert depuis la fiche d'un article : case cochée, article choisi.
+  if(caseAchat && Number.isInteger(pre.achatIdx) && itemsFor(currentCat)[pre.achatIdx]){
+    caseAchat.checked = true;
+    achatIdx = pre.achatIdx;
+    document.getElementById('newItemName').value = nomAffiche(currentCat, achatIdx);
+    majAchat();
+    setTimeout(() => { const q = document.getElementById('achatQte'); if(q) q.focus(); }, 60);
+  }
   document.getElementById('newItemName').addEventListener('input', () => {
     if(!enAchat()) return;
     achatIdx = null;
@@ -7497,6 +8200,7 @@ function openAddItemModal(){
     const name = nameInput.value.trim();
     if(!name) { nameInput.focus(); return; }
     if(enAchat()){ await inscrireAchatNeuf(bt, achatIdx); return; }
+    if(currentCat !== CAT_LISTE && refusDoublon(name)) { nameInput.focus(); return; }   // DÉPART = copie de la liste
     const ident = document.getElementById('newItemIdent').value.trim();
     const comment = document.getElementById('newItemComment').value.trim();
     const secEl = document.getElementById('newItemSection');
@@ -7532,7 +8236,147 @@ function openAddItemModal(){
     } finally { bt.disabled = false; bt.textContent = libelle; }
   };
   // La fenêtre peut déjà être refermée quand la minuterie se déclenche.
-  setTimeout(() => { const el = document.getElementById('newItemName'); if(el) el.focus(); }, 50);
+  if(!Number.isInteger(pre.achatIdx)) setTimeout(() => { const el = document.getElementById('newItemName'); if(el) el.focus(); }, 50);
+}
+
+/* ---- Machine achetée (4 déc. 2026) ----
+   Admin, onglet Machinerie. Format BOSS (claude/boss-2026-12-04-format-achats.md) :
+   - la machine est ajoutée À LA FIN de inv:extra:MACHINERIE avec son mtype (sinon la
+     tuile Machinerie l'ignore), son ident, sa série, sa plaque ;
+   - l'achat va dans inv:achats (type:"machine", qte 1) ;
+   - puis le catalogue est republié pour la tuile Machinerie.
+   Tout est relu avant d'écrire ; une lecture ratée = rien d'écrit (règle 1). */
+const PREFIXE_MTYPE = { Lift:'L', Fraco:'F', Mixeur:'MG', Scie:'SG', Divers:'' };
+function prochainIdent(mtype){
+  const pre = PREFIXE_MTYPE[mtype];
+  if(!pre) return '';
+  const re = new RegExp('^' + pre + '(\\d+)$', 'i');
+  let max = 0;
+  itemsFor('MACHINERIE').forEach(it => { const m = re.exec(String((it && it.ident) || '').trim()); if(m) max = Math.max(max, parseInt(m[1], 10)); });
+  return pre + String(max + 1).padStart(2, '0');
+}
+function normSerieInv(s){ return String(s || '').toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/^0+(?=\d)/, ''); }
+function sectionPourMtype(mtype){
+  const re = { Lift:/lift/i, Fraco:/fraco/i, Mixeur:/mix/i, Scie:/scie/i, Divers:/divers/i }[mtype];
+  const secs = itemsFor('MACHINERIE').filter(it => it && it.header).map(it => String(it.name || '').replace(/\n/g, ' ').trim());
+  return (re && secs.find(n => re.test(n))) || '';
+}
+function openAjoutMachineModal(){
+  if(!isAdmin){ alert('Réservé à l\'administrateur.'); return; }
+  const box = document.getElementById('modalBox');
+  const chantiers = equipesVisibles();
+  const recu = (currentTeam && currentTeam !== 'TOTAL' && !estArchive(currentTeam)) ? currentTeam : '';
+  const champ = (id, lbl, ph, type) => `<div class="field ti-field"><label>${lbl}</label><input type="${type || 'text'}" id="${id}" placeholder="${ph || ''}" autocomplete="off"></div>`;
+  box.innerHTML = `
+    <h3>Ajouter une machine (achat)</h3>
+    <div class="achat-champs">
+      <div class="ti-row">
+        <div class="field ti-field"><label>Type *</label>
+          <select id="amType" class="inp" style="width:100%;padding:10px 12px;font-size:15px;border-radius:6px;border:1.5px solid var(--line);background:var(--asphalt);color:var(--paper);">
+            ${['Lift','Fraco','Mixeur','Scie','Divers'].map(t => `<option value="${t}">${t}</option>`).join('')}
+          </select></div>
+        ${champ('amIdent', 'Ident', 'ex: L09')}
+      </div>
+      <div class="field"><label>Nom *</label><input type="text" id="amNom" placeholder="ex: Skytrak 10054 2026" autocomplete="off"></div>
+      <div class="ti-row">${champ('amMarque', 'Marque', 'ex: JLG')}${champ('amModele', 'Modèle', 'ex: 10054')}${champ('amAnnee', 'Année', 'ex: 2026')}</div>
+      <div class="ti-row">${champ('amSerie', 'N° de série', '')}${champ('amPlaque', 'Plaque', '')}</div>
+      <div class="ti-row">
+        <div class="field ti-field"><label>État</label>
+          <select id="amEtat" class="inp" style="width:100%;padding:10px 12px;font-size:15px;border-radius:6px;border:1.5px solid var(--line);background:var(--asphalt);color:var(--paper);">
+            <option value="">—</option><option value="neuf">Neuve</option><option value="usage">Usagée</option></select></div>
+        ${champ('amCompteur', 'Compteur à l\'achat', 'ex: 1250')}
+        <div class="field ti-field"><label>Unité</label>
+          <select id="amUnite" class="inp" style="width:100%;padding:10px 12px;font-size:15px;border-radius:6px;border:1.5px solid var(--line);background:var(--asphalt);color:var(--paper);">
+            <option value="h">heures</option><option value="km">km</option></select></div>
+      </div>
+      <div class="ti-row">${champ('amPrix', 'Prix payé ($)', 'ex: 189 500')}${champ('amFourn', 'Fournisseur', 'ex: Toromont')}</div>
+      <div class="ti-row">${champ('amDate', 'Date d\'achat', '', 'date')}${champ('amRecuLe', 'Reçue le', '', 'date')}</div>
+      <div class="ti-row">
+        <div class="field ti-field"><label>Chantier de réception</label>
+          <select id="amEquipe" class="inp" style="width:100%;padding:10px 12px;font-size:15px;border-radius:6px;border:1.5px solid var(--line);background:var(--asphalt);color:var(--paper);">
+            <option value="">—</option>${chantiers.map(t => `<option value="${escapeAttr(t.id)}" ${t.id === recu ? 'selected' : ''}>${escapeHtml(t.label)}</option>`).join('')}
+          </select></div>
+        ${champ('amRecuPar', 'Reçue par', 'Nom')}
+      </div>
+      <label class="achat-case" style="border-color:var(--line);color:var(--paper);font-weight:600;"><input type="checkbox" id="amGas"> <span>Moteur à essence (huile / tune-up à suivre)</span></label>
+    </div>
+    <div class="verif-hint" style="margin:8px 0 14px;">Seuls le type et le nom sont obligatoires. Un champ vide n'est pas inscrit.</div>
+    <div class="modal-actions">
+      <button class="btn btn-cancel" id="amAnnuler">Annuler</button>
+      <button class="btn btn-confirm" id="amOk">Ajouter la machine</button>
+    </div>`;
+  document.getElementById('overlay').classList.add('show');
+  document.getElementById('amAnnuler').onclick = closeModal;
+  const el = id => document.getElementById(id);
+  let identTouche = false;
+  el('amIdent').addEventListener('input', () => { identTouche = true; });
+  const majType = () => {
+    const t = el('amType').value;
+    if(!identTouche) el('amIdent').value = prochainIdent(t);
+    el('amGas').checked = (t === 'Mixeur' || t === 'Scie');
+  };
+  el('amType').onchange = majType;
+  majType();
+  const majRecu = () => { const inf = teamInfo[el('amEquipe').value] || {}; if(!el('amRecuPar').value.trim()) el('amRecuPar').value = String(inf.contremaitre || '').trim(); };
+  el('amEquipe').onchange = majRecu; majRecu();
+  el('amOk').onclick = async (ev) => {
+    const bt = ev.currentTarget;
+    if(bt.disabled) return;
+    const v = id => el(id).value.trim();
+    const mtype = v('amType'), nom = v('amNom'), ident = v('amIdent').toUpperCase();
+    if(!nom){ alert('Inscris le nom de la machine.'); el('amNom').focus(); return; }
+    const prixBrut = v('amPrix'), prix = prixBrut === '' ? null : nombreSaisi(prixBrut.replace(/\s/g, ''));
+    if(prix !== null && !(prix >= 0)){ alert('Prix illisible (ex : 189500 ou 189 500,00), ou laisse vide.'); el('amPrix').focus(); return; }
+    const cBrut = v('amCompteur'), compteur = cBrut === '' ? null : nombreSaisi(cBrut.replace(/\s/g, ''));
+    if(compteur !== null && !(compteur >= 0)){ alert('Compteur illisible, ou laisse vide.'); el('amCompteur').focus(); return; }
+    const serie = v('amSerie'), plaque = v('amPlaque');
+    if(refusDoublon(nom)){ el('amNom').focus(); return; }
+    bt.disabled = true; bt.textContent = 'Ajout…';
+    try{
+      // 1) Relectures AVANT toute écriture.
+      await loadExtraItems('MACHINERIE');
+      if(lectureRatee('inv:extra:MACHINERIE')){ alert('La réception n\'a pas permis de relire la liste des machines.\n\nRien n\'a été écrit.'); return; }
+      if((await lireAchats()) === null){ alert('La réception n\'a pas permis de relire la liste des achats.\n\nRien n\'a été écrit.'); return; }
+      const items = itemsFor('MACHINERIE');
+      if(ident && items.some((it, i) => it && !it.header && !isItemHiddenAt('MACHINERIE', i) && String(it.ident || '').trim().toUpperCase() === ident)){
+        alert('L\'ident « ' + ident + ' » existe déjà. Rien n\'a été écrit.'); el('amIdent').focus(); return;
+      }
+      if(serie && items.some((it, i) => it && !it.header && !isItemHiddenAt('MACHINERIE', i) && normSerieInv(it.serie) && normSerieInv(it.serie) === normSerieInv(serie))){
+        alert('Le n° de série « ' + serie + ' » existe déjà. Rien n\'a été écrit.'); el('amSerie').focus(); return;
+      }
+      // 2) La machine, à la FIN de inv:extra:MACHINERIE (règle 5).
+      const machine = { name: nom, header:false, ident, comment:'', custom:true, mtype, noQty:true, selectable:true, loc:true,
+                        gas: !!el('amGas').checked, vf: (mtype === 'Lift' || mtype === 'Fraco') };
+      const sec = sectionPourMtype(mtype); if(sec) machine.section = sec;
+      if(serie) machine.serie = serie;
+      if(plaque) machine.plaque = plaque;
+      if(v('amAnnee')) machine.annee = v('amAnnee');
+      if(!extraItems['MACHINERIE']) extraItems['MACHINERIE'] = [];
+      extraItems['MACHINERIE'].push(machine);
+      if(!(await saveExtraItems('MACHINERIE'))){ extraItems['MACHINERIE'].pop(); invaliderCles('MACHINERIE'); return; }
+      await ajouterEtatToutesEquipes('MACHINERIE', {});
+      const idx = itemsFor('MACHINERIE').length - 1;
+      // 3) L'achat.
+      const equipe = v('amEquipe');
+      const entree = { id: 'ach_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+        le: new Date().toISOString(), par: deviceUserLabel(), type:'machine', qte:1,
+        cat:'MACHINERIE', cle: cleArticleAt('MACHINERIE', idx), nom, mtype };
+      const met = (k, x) => { if(x !== '' && x !== null && x !== undefined) entree[k] = x; };
+      met('ident', ident); met('serie', serie); met('plaque', plaque);
+      met('marque', v('amMarque')); met('modele', v('amModele')); met('annee', v('amAnnee'));
+      met('etat', v('amEtat')); met('prix', prix); met('fournisseur', v('amFourn'));
+      met('date', v('amDate')); met('recuLe', v('amRecuLe')); met('remisA', v('amRecuPar'));
+      if(compteur !== null){ entree.compteur = compteur; entree.compteurUnite = v('amUnite') === 'km' ? 'km' : 'h'; }
+      if(equipe){ entree.equipe = equipe; copierChantierAchat(entree, equipe); }
+      const achatOk = await ajouterAchat(entree);
+      // 4) Le catalogue pour la tuile Machinerie.
+      await publishMachineCatalog();
+      closeModal();
+      if(!achatOk) alert('La machine « ' + nom + ' » est ajoutée, mais son achat n\'a pas pu être inscrit (réception).\n\nLes infos d\'achat ne sont PAS enregistrées.');
+      renderTabs(); renderList();
+    } finally { bt.disabled = false; bt.textContent = 'Ajouter la machine'; }
+  };
+  setTimeout(() => { const x = el('amNom'); if(x) x.focus(); }, 50);
 }
 
 /* Admin : renommer N'IMPORTE QUEL article de la liste.
@@ -7603,6 +8447,7 @@ function openRenameItemModal(cat, i){
     const champ = document.getElementById('renItemName');
     const nom = champ.value.trim();
     if(!nom){ champ.focus(); return; }
+    if(cat !== CAT_LISTE && normNomAchat(nom) !== normNomAchat(actuel) && refusDoublon(nom, { cat, i })){ champ.focus(); return; }
     await appliquer(nom);
   };
   setTimeout(() => { const el = document.getElementById('renItemName'); if(el) el.select(); }, 50);
@@ -8306,41 +9151,44 @@ async function exporterExcel(){
     // Ce qui est compté (Qté réelle > 0) dans toute la compagnie : toutes les
     // équipes de inv:teams, archivées comprises (comme leurs feuilles), Entrepôt et
     // Trailer compris. Pas DÉPART (c'est du prévu). Une ligne par article
-    // (onglet + clé). Les achats viennent de inv:achats, jumelés par cat + cle.
-    try{
-      // Achats : lecture seule. Lecture ratée ou clé vide → colonnes vides.
-      const achatsPar = new Map();   // `${cat}|${cle}` -> [achat…]
-      try{
-        const ra = await window.storage.get('inv:achats', true);
-        const va = ra && ra.value ? JSON.parse(ra.value) : [];
-        (Array.isArray(va) ? va : []).forEach(a => {
-          if(!a || !a.cat || a.cle == null) return;
-          const k = a.cat + '|' + a.cle;
-          if(!achatsPar.has(k)) achatsPar.set(k, []);
-          achatsPar.get(k).push(a);
-        });
-        // Plus récent en premier : date d'achat, puis moment de la saisie.
-        achatsPar.forEach(l => l.sort((x, y) =>
-          String(y.date || '').localeCompare(String(x.date || '')) || String(y.le || '').localeCompare(String(x.le || ''))));
-      }catch(e){ console.warn('inv:achats illisible', e); achatsPar.clear(); }
+    // (onglet + clé). « Remis à » vient de inv:achats, jumelé par cat + cle.
+    // 4 déc. 2026 : plus de Date d'achat ni de Prix payé ici ; tout l'achat est
+    // dans la feuille « Achats ».
 
-      const COLS_TOT = ['Catégorie', 'Article', 'Identification', 'Qté totale', 'Répartition', 'Date d\'achat', 'Prix payé', 'Remis à'];
-      const WIDTHS_TOT = [16, 32, 18, 10, 40, 13, 16, 22];
-      const GAUCHE_TOT = [0, 1, 2, 4, 5, 6, 7];
+    // inv:achats, lu UNE fois pour les deux feuilles. Lecture seule.
+    // achatsLus = faux si la lecture a échoué (≠ liste vide).
+    let achatsListe = [], achatsLus = true;
+    try{
+      const ra = await window.storage.get('inv:achats', true);
+      const va = ra && ra.value ? JSON.parse(ra.value) : [];
+      if(Array.isArray(va)) achatsListe = va.filter(a => a && typeof a === 'object');
+      else achatsLus = false;
+    }catch(e){ console.warn('inv:achats illisible', e); achatsListe = []; achatsLus = false; }
+    // Plus récent en premier : date d'achat, puis moment de la saisie.
+    const triAchats = (x, y) =>
+      String(y.date || '').localeCompare(String(x.date || '')) || String(y.le || '').localeCompare(String(x.le || ''));
+
+    try{
+      const achatsPar = new Map();   // `${cat}|${cle}` -> [achat…]
+      achatsListe.forEach(a => {
+        if(!a.cat || a.cle == null) return;
+        const k = a.cat + '|' + a.cle;
+        if(!achatsPar.has(k)) achatsPar.set(k, []);
+        achatsPar.get(k).push(a);
+      });
+      achatsPar.forEach(l => l.sort(triAchats));
+
+      const COLS_TOT = ['Catégorie', 'Article', 'Identification', 'Qté totale', 'Répartition', 'Remis à'];
+      const WIDTHS_TOT = [16, 32, 18, 10, 40, 22];
+      const GAUCHE_TOT = [0, 1, 2, 4, 5];
       // Ordre de la barre (n° croissants, noms, Entrepôt, Administration), archivés compris.
       const equipesTot = teams.filter(t => t && t.id).slice().sort(ordreEquipes);
       const lignesTot = [];
       const vus = new Set();
-      // Un achat par ligne dans la case, plus récent en premier.
+      // « Remis à » : un achat par ligne dans la case, plus récent en premier.
       const achatCols = liste => (liste && liste.length) ? [
-        liste.map(a => a.date || '').join('\n'),
-        liste.map(a => {
-          const px = (a.prix === '' || a.prix == null) ? '' : fmtArgentXls(a.prix);
-          const q = nombre(a.qte);
-          return px + (q > 0 ? (px ? ' × ' : '× ') + fmtQte(q) : '');
-        }).join('\n'),
         liste.map(a => a.remisA || '').join('\n')
-      ] : ['', '', ''];
+      ] : [''];
       allCatKeys().forEach(cat => {
         if(cat === CAT_LISTE) return;            // DÉPART = du prévu, pas du compté
         const items = itemsFor(cat);
@@ -8409,6 +9257,102 @@ async function exporterExcel(){
       }
     }catch(e){ console.warn('feuille Inventaire total', e); }
 
+    // === Feuille « Achats » (4 déc. 2026) — la page complète des achats ===
+    // Un achat par ligne, plus récent en premier : articles ET machines (lifts,
+    // Fraco, scies…) dès qu'ils sont inscrits dans inv:achats. Tous les champs
+    // sont facultatifs : une case vide = rien de saisi. Le chantier (n° + adresse)
+    // est celui enregistré à l'achat ; à défaut (vieux achats), celui de la fiche
+    // actuelle du chantier. Sort même vide ; si inv:achats est illisible, le dit.
+    try{
+      const COLS_A = ['Date', 'Type', 'Catégorie', 'Article / machine', 'Ident', 'N° de série', 'Plaque',
+                      'Marque / modèle', 'Année', 'État', 'Compteur à l\'achat', 'Reçue le', 'Qté', 'Prix unitaire', 'Total', 'Fournisseur',
+                      'Remis à', 'Chantier', 'Adresse du chantier', 'Inscrit par'];
+      const WIDTHS_A = [11, 9, 14, 30, 8, 18, 10, 20, 7, 9, 14, 11, 7, 13, 13, 22, 20, 14, 34, 18];
+      const ARGENT_A = [13, 14];                         // colonnes en $
+      const CENTRE_A = [0, 1, 4, 8, 9, 10, 11, 12];
+      const txt = v => (v == null ? '' : String(v).trim());
+      const montant = v => {
+        if(v === '' || v == null) return null;
+        const x = Number(v);
+        return isFinite(x) ? x : null;
+      };
+      const aoaA = [COLS_A];
+      const notes = [];                                  // lignes « message » (fusion pleine largeur)
+      if(!achatsLus){
+        aoaA.push(['⚠ La liste des achats n\'a pas pu être lue au moment de l\'export (réception). Refais l\'export.']);
+        notes.push(1);
+      }else if(!achatsListe.length){
+        aoaA.push(['Aucun achat inscrit.']);
+        notes.push(1);
+      }else{
+        achatsListe.slice().sort(triAchats).forEach(a => {
+          const machine = a.type === 'machine' || (!a.type && !!(txt(a.serie) || txt(a.plaque)));
+          const inf = (a.equipe && teamInfo[a.equipe]) || {};
+          // Chantier au moment de l'achat si enregistré, sinon la fiche actuelle.
+          const projet = (a.projet !== undefined) ? a.projet : inf.projet;
+          const adrBrute = txt((a.adresse !== undefined) ? a.adresse : inf.adresse);
+          const adresse = (adrBrute && adrBrute !== '---') ? formatAdresse(adrBrute) : '';
+          const prix = montant(a.prix);
+          const q = nombre(a.qte);
+          aoaA.push([
+            txt(a.date),
+            machine ? 'Machine' : 'Article',
+            a.cat ? catLabel(a.cat).toUpperCase() : '',
+            txt(a.nom) || txt(a.cle),
+            txt(a.ident),
+            txt(a.serie),
+            txt(a.plaque),
+            [txt(a.marque), txt(a.modele)].filter(Boolean).join(' '),
+            txt(a.annee),
+            a.etat === 'neuf' ? 'Neuve' : (a.etat === 'usage' ? 'Usagée' : ''),
+            (a.compteur === '' || a.compteur == null) ? '' : (fmtQte(nombre(a.compteur)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ' + (a.compteurUnite === 'km' ? 'km' : 'h')),
+            txt(a.recuLe),
+            q > 0 ? q : '',
+            prix == null ? '' : prix,
+            prix == null ? '' : Math.round(prix * (q > 0 ? q : 1) * 100) / 100,
+            txt(a.fournisseur),
+            txt(a.remisA),
+            a.equipe ? (tagChantier(projet, teamLabel(a.equipe), a.equipe) || '') : '',
+            adresse,
+            nomSeul(a.par)
+          ]);
+        });
+      }
+      const wsA = XLSX.utils.aoa_to_sheet(aoaA);
+      wsA['!cols'] = WIDTHS_A.map(w => ({wch:w}));
+      wsA['!freeze'] = { xSplit:0, ySplit:1 };
+      if(!notes.length){
+        wsA['!autofilter'] = { ref: XLSX.utils.encode_range({s:{r:0,c:0}, e:{r:aoaA.length-1, c:COLS_A.length-1}}) };
+      }else{
+        wsA['!merges'] = notes.map(r => ({ s:{r, c:0}, e:{r, c:COLS_A.length-1} }));
+      }
+      for(let r = 0; r < aoaA.length; r++){
+        for(let c = 0; c < COLS_A.length; c++){
+          const addr = XLSX.utils.encode_cell({r, c});
+          if(!wsA[addr]) wsA[addr] = { t:'s', v:'' };
+          const h = r === 0, note = notes.indexOf(r) !== -1;
+          const argent = !h && !note && ARGENT_A.indexOf(c) !== -1 && typeof wsA[addr].v === 'number';
+          if(argent) wsA[addr].z = '#,##0.00 "$"';
+          wsA[addr].s = {
+            fill:{ patternType:'solid', fgColor:{rgb: h ? '232221' : (note ? 'FFF2CC' : 'FFFFFF')} },
+            font:{ name:'Arial', sz: h ? 11 : 10, bold: h || note, color:{rgb: h ? 'FFFFFF' : '000000'} },
+            alignment:{ vertical:'center', horizontal: note ? 'left' : (argent ? 'right' : (CENTRE_A.indexOf(c) !== -1 ? 'center' : 'left')), wrapText:true },
+            border:{
+              top:{style:'thin',color:{rgb:'CCCCCC'}}, bottom:{style:'thin',color:{rgb:'CCCCCC'}},
+              left:{style:'thin',color:{rgb:'CCCCCC'}}, right:{style:'thin',color:{rgb:'CCCCCC'}}
+            }
+          };
+          if(argent) wsA[addr].s.numFmt = '#,##0.00 "$"';
+        }
+      }
+      let nomA = 'Achats', n4 = 2;
+      while(wb.SheetNames.indexOf(nomA) !== -1){ nomA = 'Achats (' + (n4++) + ')'; }
+      XLSX.utils.book_append_sheet(wb, wsA, nomA);
+      // Juste après « Inventaire total » (ou en premier si elle n'est pas là).
+      wb.SheetNames.splice(wb.SheetNames.indexOf(nomA), 1);
+      wb.SheetNames.splice(wb.SheetNames[0] && wb.SheetNames[0].indexOf('Inventaire total') === 0 ? 1 : 0, 0, nomA);
+    }catch(e){ console.warn('feuille Achats', e); }
+
     if(!auMoinsUne && changes.length === 0 && hadBaseline){
       alert("Aucune donnée et aucune modification depuis le dernier export.");
       return;
@@ -8452,6 +9396,7 @@ async function init(){
     loadCustomCats(),
     loadHiddenItems(),
     loadRenommages(),
+    loadOrganisation(),    // noms / suppressions / placement des onglets et sous-sections (4 déc. 2026)
     loadMyTeam(),
     loadDeviceUser(),
     loadAdmin(),
@@ -8879,23 +9824,23 @@ const EMBEDDED_CATALOG = [
   // L06 « JLG 2018 » est devenu L08 « JLG 742 2017 » ; LE01 et LE02 étaient inversés.
   // Le n° de série fait foi : loadCatalog() s'en sert pour rattacher l'entrée publiée par
   // l'inventaire à la bonne machine, même si l'inventaire porte encore l'ancien ident.
-  {ident:"L01",nom:"Skytrak 6036 2008",cat:"Lift",gas:false,vf:true,serie:"0160033894",plaque:"V58847K-5",annee:"2008"},
+  {ident:"L01",nom:"Skytrak 6036 2008",cat:"Lift",gas:false,vf:true,serie:"0160033894",plaque:"V58847K-5",annee:"2008",aIdentifier:true},
   {ident:"L02",nom:"Skytrak 6042 2006",cat:"Lift",gas:false,vf:true,serie:"0160015954",plaque:"V23518E-1",annee:"2006",sig:{modele:"6042",poids:"25 400 lb / 11 545 kg",capacite:"6 000 lb / 2 727 kg",photo:"2026-09-29"}},
   {ident:"L03",nom:"Skytrak 10054 2008",cat:"Lift",gas:false,vf:true,serie:"0160037340",plaque:"V66339M-0",annee:"2008",sig:{modele:"SkyTrak 10054",poids:"29 895 lb / 13 589 kg",capacite:"10 000 lb / 4 545 kg",norme:"ASME B56.6-2002 Part III",photo:"2026-10-06"}},
   {ident:"L04",nom:"Skytrak 10054 2021",cat:"Lift",gas:false,vf:true,serie:"0160110129",plaque:"V74100N-6",annee:"2021",sig:{modele:"10054 (10054 T4F)",poids:"31 500 lb / 14 290 kg",capacite:"10 000 lb / 4 536 kg",norme:"ANSI/ITSDF B56.6-2016",autre:"PVC 2105 · Pièce 1703633",photo:"2026-09-30"}},
   {ident:"L05",nom:"Skytrak 10054 2025",cat:"Lift",gas:false,vf:true,serie:"0160146163",annee:"2025",sig:{modele:"JLG 10054 (année modèle 2026)",poids:"30 400 lb / 13 789 kg",capacite:"10 000 lb / 4 536 kg",norme:"ANSI/ITSDF B56.6-2021",autre:"PVC 1001 · Pièce 1703633",photo:"2026-10-16"}},
   {ident:"L07",nom:"Merlot 27.6TOP 2026",cat:"Lift",gas:false,vf:true,serie:"ZF1P250G2D5003209",annee:"2025",sig:{modele:"Merlo P27.6EE4TOP",poids:"10 700 lb / 4 850 kg",capacite:"6 000 lb / 2 700 kg",norme:"ANSI B56.6:2021 · ISO 10896",autre:"SAV D535212",photo:"2026-09-30"}},
   {ident:"L08",nom:"JLG 742 2017",cat:"Lift",gas:false,vf:true,serie:"0160081708",annee:"2017",sig:{modele:"JLG 742",poids:"23 114 lb / 10 484 kg",capacite:"7 000 lb / 3 175 kg",norme:"ANSI/ITSDF B56.6-2016",photo:"2026-09-29"}},
-  {ident:"LE01",nom:"Toyota 8FGCU25 2017",cat:"Lift",gas:false,vf:true,serie:"8FGCU25 81912",annee:"2017"},
+  {ident:"LE01",nom:"Toyota 8FGCU25 2017",cat:"Lift",gas:false,vf:true,serie:"8FGCU25 81912",annee:"2017",aIdentifier:true},
   {ident:"LE02",nom:"Toyota 5FGC25",cat:"Lift",gas:false,vf:true,serie:"5FGCU25-71274",serieAlt:["5FGC25 71274"],annee:"1998",sig:{modele:"Toyota 5FGC25 (propane)",poids:"≈ 8 640 lb",capacite:"5 000 lb à 24 po (levée 151,5 po) · 4 700 lb à 24 po (levée 185 po)",norme:"ANSI B56.1",autre:"Aucun accessoire",photo:"2026-10-06"}},
   {ident:"JM01",nom:"Jigger man.",cat:"Lift",gas:false,vf:true},
   {ident:"JE01",nom:"Jigger élec.",cat:"Lift",gas:false,vf:true},
-  {ident:"F01",nom:"20K 2008",cat:"Fraco",gas:false,vf:true,serie:"20080830",annee:"2008"},
-  {ident:"F02",nom:"20K 2005",cat:"Fraco",gas:false,vf:true,serie:"20050127",annee:"2005"},
-  {ident:"F03",nom:"20K 2014 galv",cat:"Fraco",gas:false,vf:true,serie:"20140929",annee:"2014"},
+  {ident:"F01",nom:"20K 2008",cat:"Fraco",gas:false,vf:true,serie:"20080830",annee:"2008",aIdentifier:true},
+  {ident:"F02",nom:"20K 2005",cat:"Fraco",gas:false,vf:true,serie:"20050127",annee:"2005",aIdentifier:true},
+  {ident:"F03",nom:"20K 2014 galv",cat:"Fraco",gas:false,vf:true,serie:"20140929",annee:"2014",aIdentifier:true},
   {ident:"F04",nom:"20K 2016 galv",cat:"Fraco",gas:false,vf:true,serie:"20161050",annee:"2016",sig:{moteur:"Honda GX390 (389 cm³ · type QNR2)",noMoteur:"GCBCT-2253107",entretienEtiquette:"oct. 2026",photo:"2026-10-16"}},
-  {ident:"F05",nom:"20K 2021 (#1279)",cat:"Fraco",gas:false,vf:true,serie:"20211279",annee:"2021"},
-  {ident:"F06",nom:"20K 2025 galv",cat:"Fraco",gas:false,vf:true,serie:"20251457",annee:"2025"},
+  {ident:"F05",nom:"20K 2021 (#1279)",cat:"Fraco",gas:false,vf:true,serie:"20211279",annee:"2021",aIdentifier:true},
+  {ident:"F06",nom:"20K 2025 galv",cat:"Fraco",gas:false,vf:true,serie:"20251457",annee:"2025",aIdentifier:true},
   {ident:"GR01",nom:"Grue FRK 2025",cat:"Fraco",gas:false,vf:true,serie:"40250231"},
   {ident:"GR02",nom:"Grue FRK 2026",cat:"Fraco",gas:false,vf:true,serie:"40260250"},
   {ident:"MG01",nom:"Mud hog gaz",cat:"Mixeur",gas:true,vf:false,serie:"EZ-MH12D193370",sig:{moteur:"Honda",noMoteur:"GCBPT-4793482",entretienEtiquette:"sept. 2026",photo:"2026-09-29"}},
@@ -9098,6 +10043,23 @@ function parLabel(){ try{ const v=localStorage.getItem('inv:deviceUser'); if(v){
 // ================== DONNÉES ==================
 let catalog = [];               // [{ident,nom,cat,gas,vf}]
 let records = {};               // key -> record de suivi
+// Achats (lecture seule) : inv:achats, écrit par l'Inventaire. null = pas pu être lu.
+let achatsMachines = [];
+async function loadAchatsMachines(){
+  try{
+    const r = await storage.get('inv:achats', true);
+    const v = r && r.value ? JSON.parse(r.value) : [];
+    achatsMachines = Array.isArray(v) ? v.filter(a => a && typeof a === 'object' && (a.type === 'machine' || a.ident || a.serie)) : null;
+  }catch(e){ achatsMachines = null; }
+}
+// L'achat d'une machine : jumelé par ident, sinon par n° de série. Le plus récent d'abord.
+function achatsPour(m){
+  if(!Array.isArray(achatsMachines)) return null;
+  const id = String(m.ident || '').trim().toUpperCase(), s = normSerie(m.serie);
+  return achatsMachines.filter(a =>
+    (id && String(a.ident || '').trim().toUpperCase() === id) || (s && normSerie(a.serie) === s))
+    .sort((x, y) => String(y.date || y.le || '').localeCompare(String(x.date || x.le || '')));
+}
 let teams = DEFAULT_TEAMS.slice();
 let currentCat = 'Lift';
 let teamMachines = {};          // teamId -> [noms de machines cochées par l'équipe dans l'inventaire]
@@ -9126,6 +10088,9 @@ const DELAI_INSP_MECA_JOURS = 365;
 function inspMecaStatus(m, rec){
   if(!suiviMeca(m)) return null;
   const der = inspPeriodiques(rec)[0] || null;
+  // 4 déc. 2026 (Jay) : machine pas encore confirmée par photo → « À identifier »,
+  // pas de « Besoin d'inspection » tant qu'on ne sait pas laquelle c'est.
+  if(m.aIdentifier) return { level:'grey', besoin:false, aIdentifier:true, label:'À identifier', der:der };
   if(!der || !der.date) return { level:'orange', besoin:true, label:'Besoin d\'inspection', der:null };
   const t = Date.parse(String(der.date).slice(0,10) + 'T12:00:00');
   const jours = isNaN(t) ? 0 : Math.floor((Date.now() - t) / 86400000);
@@ -9306,7 +10271,7 @@ async function loadCatalog(){
           // La clé d'article de l'inventaire (`cle`) sert à reconnaître la machine dans les
           // sélections d'équipe, même quand le nom affiché ici a été corrigé.
           if(byKey[k] && m.cle && !byKey[k].cle) byKey[k].cle = m.cle;
-          if(!byKey[k]) byKey[k] = { ident:m.ident||'', nom:m.nom, cle:m.cle||'', cat:m.cat, gas:!!m.gas, vf:!!m.vf, serie:m.serie||'', plaque:m.plaque||'' };
+          if(!byKey[k]) byKey[k] = { ident:m.ident||'', nom:m.nom, cle:m.cle||'', cat:m.cat, gas:!!m.gas, vf:!!m.vf, serie:m.serie||'', plaque:m.plaque||'', annee:m.annee||'' };
           // Machine déjà connue : l'inventaire complète le n° de série / la plaque s'il en a un.
           else { if(m.serie && !byKey[k].serie) byKey[k].serie = m.serie; if(m.plaque && !byKey[k].plaque) byKey[k].plaque = m.plaque; }
         });
@@ -9576,7 +10541,7 @@ function renderList(){
     pills.push(pill(st.verifActive ? st.verif.level : 'grey', 'Vérif : ' + (st.verifActive ? st.verif.label : 'n/a')));
     if(st.openBris>0) pills.push(pill('red', '⚠️ '+st.openBris+' bris'));
     if(st.openRepar>0) pills.push(pill('orange', '🛠 '+st.openRepar+' répar.'));
-    if(st.meca) pills.push(pill(st.meca.level, '🔧 '+st.meca.label));
+    if(st.meca) pills.push(pill(st.meca.level, (st.meca.aIdentifier ? '❔ ' : '🔧 ')+st.meca.label));
     pills.push(pill(st.lastInsp?'green':'grey', 'Insp. quot. : ' + (st.lastInsp ? fmtDateFR(st.lastInsp.date) : 'aucune')));
     if(st.maint) pills.push(pill(st.maint.level, '🛢 '+st.maint.label));
     if(st.hrs.h!==null) pills.push(pill(st.hrs.level, '⏱ '+st.hrs.label));
@@ -9719,9 +10684,33 @@ function openDetail(key){
         '<div class="row2"><input class="inp" id="imFourn" placeholder="Fournisseur" value="Mécanique Rainville"><input class="inp" id="imFact" placeholder="N° de facture"></div>' +
         '<textarea class="inp" id="imNote" placeholder="Note (optionnel)"></textarea>' +
         '<button type="button" class="btn primary" id="imAdd">➕ Consigner l\'inspection mécanique</button>' +
+        (ms.aIdentifier ? '<div class="note">❔ Machine pas encore confirmée par photo de sa plaque : pas de statut « Besoin d\'inspection » tant qu\'elle n\'est pas identifiée.</div>' : '') +
         '<div class="note">Sans inspection mécanique depuis plus d\'un an, la machine passe à « Besoin d\'inspection ». Les heures saisies sont aussi ajoutées aux relevés du compteur. Ce qui est à réparer va dans « À faire / réparations ».</div>' +
         '<div class="field-label" style="margin-top:12px;">Historique</div>' + perioHtml +
       '</div></details>';
+  }
+
+  // --- Achat (lu dans inv:achats, inscrit depuis l'Inventaire) ---
+  const achats = achatsPour(m);
+  let achatSection = '';
+  if(achats === null){
+    achatSection = '<details class="sec"><summary>🧾 Achat <span class="chev">▶</span></summary><div class="sec-body"><div class="note">⚠ La liste des achats n\'a pas pu être lue (réception). Rouvre la fiche dans un instant.</div></div></details>';
+  }else if(achats.length){
+    const lig = (lbl, v) => (v === undefined || v === null || String(v).trim() === '') ? '' : '<div class="statusline">'+lbl+' : <b>'+escapeHtml(String(v))+'</b></div>';
+    achatSection = '<details class="sec"><summary>🧾 Achat <span class="chev">▶</span></summary><div class="sec-body">' + achats.map(a =>
+      '<div class="entry">' +
+        lig('Date d\'achat', a.date ? fmtDateFR(a.date) : '') +
+        lig('Prix payé', (a.prix === undefined || a.prix === '' || a.prix === null) ? '' : fmtCout(a.prix)) +
+        lig('Fournisseur', a.fournisseur) +
+        lig('État', a.etat === 'neuf' ? 'Neuve' : (a.etat === 'usage' ? 'Usagée' : '')) +
+        lig('Compteur à l\'achat', (a.compteur === undefined || a.compteur === '' || a.compteur === null) ? '' : (a.compteur + ' ' + (a.compteurUnite === 'km' ? 'km' : 'h'))) +
+        lig('Marque / modèle', [a.marque, a.modele].filter(Boolean).join(' ')) +
+        lig('Année', a.annee) +
+        lig('Reçue le', a.recuLe ? fmtDateFR(a.recuLe) : '') +
+        lig('Chantier', [a.projet ? '#' + a.projet : '', a.adresse ? formatAdresse(a.adresse) : ''].filter(Boolean).join(' · ')) +
+        lig('Reçue par', a.remisA ? formatNom(a.remisA) : '') +
+        lig('Inscrit par', a.par ? formatNom(a.par) : '') +
+      '</div>').join('') + '</div></details>';
   }
 
   // --- Heures moteur (compteur + échéance du prochain entretien) ---
@@ -9786,7 +10775,7 @@ function openDetail(key){
     '<div class="m-head"><span class="c-ident">'+escapeHtml(m.ident||'—')+'</span><span class="m-title">'+escapeHtml(m.nom)+'</span><button type="button" class="m-close" id="mClose">✕</button></div>' +
     '<div class="m-catline">'+escapeHtml(m.cat)+(m.gas?' · moteur':'')+'</div>' +
     serieText(m) + plaqueSigHtml(m) +
-    locSection + mecaSection + repSection + extincteurSection + verifSection + heuresSection + inspSection + brisSection + entretienSection;
+    locSection + mecaSection + repSection + achatSection + extincteurSection + verifSection + heuresSection + inspSection + brisSection + entretienSection;
 
   document.getElementById('overlay').classList.add('show');
   document.getElementById('mClose').onclick = closeModal;
@@ -10114,7 +11103,7 @@ async function exporterExcel(){
           m.annee||'',
           st.meca ? (st.meca.der ? String(st.meca.der.date||'').slice(0,10) : '') : 'n/a',
           (st.meca && st.meca.der) ? (st.meca.der.facture||'') : '',
-          st.meca ? (st.meca.besoin ? 'Oui' : 'Non') : 'n/a'
+          st.meca ? (st.meca.aIdentifier ? 'À identifier' : (st.meca.besoin ? 'Oui' : 'Non')) : 'n/a'
         ]);
         meta.push({couleur:edgeToCouleur(st.edge)});
       });
@@ -10169,7 +11158,7 @@ document.addEventListener('keydown', function(e){
 window.__dmdFlatSheet = async function(){
   const edgeToCouleur = e => e===' edge-red' ? 'red' : (e===' edge-yellow' ? 'yellow' : (e===' edge-green' ? 'green' : null));
   await loadTeams();
-  await Promise.all([ loadCatalog(), loadRecords(), loadTeamAssignments(), loadExtincteurs() ]);
+  await Promise.all([ loadCatalog(), loadRecords(), loadTeamAssignments(), loadExtincteurs(), loadAchatsMachines() ]);
   const H = ['Section','Catégorie','Ident','Machine','N° série','Plaque','Équipe','Chantier','Vérif annuelle','Statut vérif','Huile','Tune-up','Heures','Prochain entretien (h)','État heures','Extincteur','Bris ouverts','Répar. en cours','Dern. inspection','Date','Description','Statut','Coût ($)','Par'];
   const aoa=[H], meta=[{header:true}];
   const vide = new Array(H.length).fill('');
@@ -10234,7 +11223,7 @@ const _DMD_EXPORT_MODE = /[?&]dmdexport=1/.test(location.search) || window.__DMD
   }
   try{
     await loadTeams();
-    await Promise.all([ loadCatalog(), loadRecords(), loadTeamAssignments(), loadExtincteurs() ]);
+    await Promise.all([ loadCatalog(), loadRecords(), loadTeamAssignments(), loadExtincteurs(), loadAchatsMachines() ]);
     renderSummary(); renderTabs(); renderList();
   }catch(e){
     console.error(e);
@@ -12857,20 +13846,108 @@ function membersOfTeam(id){
 function countTeam(id){ return members.filter(m=>m.teamId===id).length; }
 
 function renderTabs(){
-  document.getElementById('tabs').innerHTML = teams.map(t =>
+  document.getElementById('tabs').innerHTML =
+    (isDeviceAdmin() ? '<button class="tab" id="tabNouveau" title="Nouveau projet" style="color:var(--safety-yellow,#f2b705);font-weight:800;">＋</button>' : '') +
+    teams.map(t =>
     '<button class="tab'+(t.id===currentTeam?' active':'')+'" data-team="'+escapeAttr(t.id)+'">'+(t.archive?'🗄 ':'')+escapeHtml(t.label)+'<span class="tc">'+countTeam(t.id)+'</span></button>'
   ).join('');
-  document.querySelectorAll('#tabs .tab').forEach(b => b.onclick = ()=>{ flushInfoSave(); currentTeam=b.getAttribute('data-team'); renderTabs(); renderTeam(); });
+  document.querySelectorAll('#tabs .tab[data-team]').forEach(b => b.onclick = ()=>{ flushInfoSave(); currentTeam=b.getAttribute('data-team'); renderTabs(); renderTeam(); });
+  const nv = document.getElementById('tabNouveau'); if(nv) nv.onclick = openNouveauProjet;
+}
+/* ---- Nouveau projet (4 déc. 2026) ----
+   Mêmes questions et même format que le « + » de l'Inventaire : id neuf « ch_… »
+   ajouté à inv:teams (relu juste avant), puis inv:info:<id> = { projet, contremaitre,
+   adresse, contacts:[] }. Rien n'est écrit si la relecture rate (règle 1). */
+function normProjet(s){ return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/^#/,'').replace(/\s+/g,' ').trim(); }
+function openNouveauProjet(){
+  if(!isDeviceAdmin()){ alert('Réservé à l\'administrateur.'); return; }
+  const box=document.getElementById('modalBox');
+  box.innerHTML = '<h3>Nouveau projet</h3>' +
+    '<div class="field-label">N° de projet *</div><input class="inp" id="npProjet" inputmode="numeric" placeholder="ex : 2095" autocomplete="off">' +
+    '<div class="field-label">Contremaître *</div><input class="inp" id="npContre" data-fmt="nom" placeholder="Nom du contremaître" autocomplete="off" list="npContreListe">' +
+    '<datalist id="npContreListe">' + Array.from(new Set(Object.values(teamInfo).map(i=>formatNom((i||{}).contremaitre||'')).filter(Boolean))).map(n=>'<option value="'+escapeAttr(n)+'">').join('') + '</datalist>' +
+    '<div class="field-label">Adresse *</div><input class="inp" id="npAdresse" data-fmt="adresse" placeholder="'+escapeAttr(ADRESSE_EX)+'" autocomplete="off">' +
+    '<div class="count-note" style="margin-top:8px;">Les contacts sur place s\'ajoutent ensuite dans la fiche du projet.</div>' +
+    '<div style="display:flex;gap:8px;margin-top:14px;"><button class="add-btn" id="npAnnuler" style="flex:1;">Annuler</button><button class="add-btn" id="npCreer" style="flex:1;">Créer le projet</button></div>';
+  document.getElementById('overlay').classList.add('show');
+  document.getElementById('npAnnuler').onclick = closeModal;
+  document.getElementById('npCreer').onclick = async (ev) => {
+    const bt = ev.currentTarget; if(bt.disabled) return;
+    const projet = document.getElementById('npProjet').value.trim().replace(/^#/,'');
+    const contremaitre = formatNom(document.getElementById('npContre').value.trim());
+    const adresse = document.getElementById('npAdresse').value.trim();
+    if(!projet || !contremaitre || !adresse){ alert('Remplis le n° de projet, le contremaître et l\'adresse.'); return; }
+    bt.disabled = true; bt.textContent = 'Création…';
+    try{
+      let srv;
+      try{ const r = await storage.get('inv:teams'); srv = r && r.value ? JSON.parse(r.value) : null; }
+      catch(e){ alert('La réception n\'a pas permis de relire la liste des projets. Rien n\'a été créé.'); return; }
+      if(!Array.isArray(srv) || !srv.length){ alert('La liste des projets en ligne est illisible. Rien n\'a été créé.'); return; }
+      const n = normProjet(projet);
+      const pris = srv.find(t => t && (normProjet(t.label) === n || normProjet((teamInfo[t.id]||{}).projet) === n));
+      if(pris){ alert('Le projet « '+projet+' » existe déjà'+(pris.archive?' (dans les archives)':'')+' : « '+pris.label+' ».'); return; }
+      const id = 'ch_' + Date.now().toString(36);
+      srv.push({ id, label: projet });
+      if(!(await storage.set('inv:teams', JSON.stringify(srv)))){ alert('Enregistrement impossible (réception). Rien n\'a été créé.'); return; }
+      const fiche = { projet, contremaitre, adresse, contacts:[] };
+      if(!(await storage.set('inv:info:'+id, JSON.stringify(fiche)))) alert('Le projet est créé, mais sa fiche n\'a pas pu être enregistrée (réception). Remplis-la dans l\'onglet du projet.');
+      teams = srv; teamInfo[id] = fiche; currentTeam = id;
+      closeModal(); renderTabs(); renderTeam();
+    } finally { bt.disabled = false; bt.textContent = 'Créer le projet'; }
+  };
+  setTimeout(()=>{ const e=document.getElementById('npProjet'); if(e) e.focus(); }, 60);
+}
+/* ---- Contacts sur place (4 déc. 2026) : inv:info:<id>.contacts = [{id, nom, tel, titre}] ----
+   Relu juste avant d'écrire ; seul le tableau « contacts » est changé (les autres
+   champs restent ceux du serveur). */
+async function modifierContacts(team, modif){
+  let server;
+  try{ const r = await storage.get('inv:info:'+team); server = r && r.value ? JSON.parse(r.value) : {}; }
+  catch(e){ alert('La réception n\'a pas permis de relire la fiche. Rien n\'a été changé.'); return false; }
+  if(!server || typeof server !== 'object'){ alert('Fiche illisible. Rien n\'a été changé.'); return false; }
+  const contacts = Array.isArray(server.contacts) ? server.contacts.slice() : [];
+  modif(contacts);
+  const merged = Object.assign({ projet:'', contremaitre:'', adresse:'' }, server, { contacts });
+  setSave('saving');
+  const ok = await storage.set('inv:info:'+team, JSON.stringify(merged));
+  setSave(ok?'ok':'err');
+  if(!ok){ alert('Enregistrement impossible (réception). Rien n\'a été changé.'); return false; }
+  const local = teamInfo[team] || {};
+  teamInfo[team] = Object.assign({}, merged);
+  // Ce qui est en cours de frappe ici n'est pas écrasé par la copie serveur.
+  ((_dirtyInfoFields[team]) || new Set()).forEach(f => { teamInfo[team][f] = local[f] || ''; });
+  return true;
+}
+function openAjoutContact(team){
+  const box=document.getElementById('modalBox');
+  box.innerHTML = '<h3>Contact sur place — '+escapeHtml(teamLabel(team))+'</h3>' +
+    '<div class="field-label">Nom *</div><input class="inp" id="ctNom" data-fmt="nom" autocomplete="off">' +
+    '<div class="field-label">Téléphone</div><input class="inp" id="ctTel" data-fmt="tel" inputmode="tel" autocomplete="off" placeholder="(450)555-1234">' +
+    '<div class="field-label">Titre</div><input class="inp" id="ctTitre" autocomplete="off" placeholder="ex : Surintendant, Chargé de projet">' +
+    '<div style="display:flex;gap:8px;margin-top:14px;"><button class="add-btn" id="ctAnnuler" style="flex:1;">Annuler</button><button class="add-btn" id="ctOk" style="flex:1;">Ajouter</button></div>';
+  document.getElementById('overlay').classList.add('show');
+  document.getElementById('ctAnnuler').onclick = closeModal;
+  document.getElementById('ctOk').onclick = async (ev) => {
+    const bt = ev.currentTarget; if(bt.disabled) return;
+    const nom = formatNom(document.getElementById('ctNom').value.trim());
+    if(!nom){ alert('Inscris le nom.'); return; }
+    const tel = document.getElementById('ctTel').value.trim(), titre = document.getElementById('ctTitre').value.trim();
+    const c = { id: uid(), nom }; if(tel) c.tel = tel; if(titre) c.titre = titre;
+    bt.disabled = true;
+    if(await modifierContacts(team, l => l.push(c))){ closeModal(); renderTeam(); }
+    bt.disabled = false;
+  };
+  setTimeout(()=>{ const e=document.getElementById('ctNom'); if(e) e.focus(); }, 60);
 }
 
 function renderAdminBar(){
   const el=document.getElementById('adminBar');
   if(isDeviceAdmin()){
     el.innerHTML = '<button class="admin-toggle" id="admLock">🔑 Mode admin activé — toucher pour quitter</button>';
-    document.getElementById('admLock').onclick = async ()=>{ await setAdmin(false); renderAdminBar(); renderTeam(); };
+    document.getElementById('admLock').onclick = async ()=>{ await setAdmin(false); renderAdminBar(); renderTabs(); renderTeam(); };
   } else {
     el.innerHTML = '<button class="admin-toggle" id="admUnlock">🔒 Lecture seule — activer le mode admin</button>';
-    document.getElementById('admUnlock').onclick = async ()=>{ const c=prompt('Code admin :'); if(c==null) return; if(c.trim()===ADMIN_CODE){ await setAdmin(true); renderAdminBar(); renderTeam(); } else alert('Code incorrect.'); };
+    document.getElementById('admUnlock').onclick = async ()=>{ const c=prompt('Code admin :'); if(c==null) return; if(c.trim()===ADMIN_CODE){ await setAdmin(true); renderAdminBar(); renderTabs(); renderTeam(); } else alert('Code incorrect.'); };
   }
 }
 
@@ -12889,6 +13966,18 @@ function renderTeam(){
     html += '<div class="field-label">Contremaître</div><div class="ro-val">'+(info.contremaitre?escapeHtml(formatNom(info.contremaitre)):'<span class="muted">—</span>')+'</div>';
     html += '<div class="field-label">Adresse du chantier</div><div class="ro-val">'+(info.adresse?escapeHtml(formatAdresse(info.adresse)):'<span class="muted">—</span>')+'</div>';
   }
+  // Contacts sur place (4 déc. 2026)
+  const contacts = Array.isArray(info.contacts) ? info.contacts : [];
+  html += '<div class="field-label" style="margin-top:12px;">Contacts sur place</div>';
+  if(contacts.length){
+    contacts.forEach(c => {
+      const tel = String(c.tel||'').trim();
+      html += '<div class="mbr"><span class="mn">'+escapeHtml(formatNom(c.nom||''))+(c.titre?' <span class="muted">· '+escapeHtml(c.titre)+'</span>':'')+'</span>' +
+        (tel?'<a class="mbtn" href="tel:'+escapeAttr(tel.replace(/[^0-9+]/g,''))+'">📞 '+escapeHtml(tel)+'</a>':'') +
+        (admin?'<button class="mbtn danger" data-ct-del="'+escapeAttr(c.id||'')+'">✕</button>':'') + '</div>';
+    });
+  } else { html += '<div class="empty-role">Aucun</div>'; }
+  if(admin) html += '<button class="add-btn" id="addContact">➕ Ajouter un contact sur place</button>';
   html += '</div>';
 
   // --- Membres par rôle ---
@@ -12943,6 +14032,12 @@ function wireTeam(){
     infoSaveTimer=setTimeout(()=>saveTeamInfo(team), 600);
   }));
   const add=document.getElementById('addMbr'); if(add) add.onclick=()=>openAddMember(currentTeam);
+  const addCt=document.getElementById('addContact'); if(addCt) addCt.onclick=()=>openAjoutContact(currentTeam);
+  document.querySelectorAll('[data-ct-del]').forEach(b => b.onclick=async ()=>{
+    const id=b.getAttribute('data-ct-del'), team=currentTeam;
+    if(!confirm('Retirer ce contact ?')) return;
+    if(await modifierContacts(team, l => { const i=l.findIndex(x=>x&&x.id===id); if(i!==-1) l.splice(i,1); })) renderTeam();
+  });
   document.querySelectorAll('[data-quick]').forEach(b => b.onclick=()=>openAddMember(currentTeam, b.getAttribute('data-quick')));
   // Le résultat de la suppression est maintenant lu : il était ignoré, si bien qu'un échec
   // affichait « ✔ Enregistré » et retirait le membre de l'écran alors qu'il restait en base.
