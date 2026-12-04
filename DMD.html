@@ -601,7 +601,7 @@ function moveTile(id, dir){
 // l'appareil affiche bien la dernière version ou une copie gardée par le cache
 // hors ligne. (Avant, on affichait la date du jour : une copie vieille de deux ans
 // affichait donc elle aussi la date du jour, et l'indicateur ne servait à rien.)
-const APP_VERSION = '2026-12-04a';
+const APP_VERSION = '2026-12-04b';
 
 // ================== RENDU ==================
 function render(){
@@ -3452,9 +3452,16 @@ function groupesParSection(items, cat){
   return out;
 }
 
-/* Ordre d'affichage normal : rouge en haut, puis jaune, puis le reste dans
-   l'ordre manuel, et enfin ce qui est compté à zéro.
+/* Ordre d'affichage normal (4 déc. 2026, Jay) : dans chaque sous-section,
+   pastille rouge d'abord, puis jaune, puis verte, puis ce qui n'a pas de
+   pastille (pas compté, ou compté à 0). Dans chaque groupe : ordre ALPHABÉTIQUE
+   du nom affiché. L'ordre manuel ne s'applique plus ici (il reste seulement
+   dans « Changer l'ordre »).
    Renvoie une liste de {it, i} où i est l'index d'origine (pour l'état). */
+function groupePastille(it, s, cat){
+  const e = edgeClassFor(s, it, cat);
+  return e === ' edge-red' ? 0 : (e === ' edge-yellow' ? 1 : (e === ' edge-green' ? 2 : 3));
+}
 function orderedItemsWithPriority(items, st, cat){
   cat = cat || currentCat;
   const out = [];
@@ -3466,16 +3473,12 @@ function orderedItemsWithPriority(items, st, cat){
         return {
           e: { it:e.it, i:e.i, header:false },
           idx,
-          prio: itemPriority(e.it, s, cat),
-          zero: inventaireAZero(e.it, s) ? 1 : 0,
-          rang: rangManuel(cat, e.i),
-          nom: (e.it.name || '').replace(/\n/g,' ')
+          groupe: groupePastille(e.it, s, cat),
+          nom: nomAffiche(cat, e.i) || (e.it.name || '').replace(/\n/g,' ')
         };
       })
       .sort((a, b) =>
-        (a.prio - b.prio) ||                 // rouge, puis jaune, puis le reste
-        (a.zero - b.zero) ||                 // ce qui est à 0 finit en bas
-        (a.rang - b.rang) ||                 // l'ordre choisi par les employés
+        (a.groupe - b.groupe) ||             // rouge, jaune, vert, puis sans pastille
         a.nom.localeCompare(b.nom, 'fr', { sensitivity:'base', numeric:true }) ||
         (a.idx - b.idx))                     // tri stable
       .forEach(x => out.push(x.e));
@@ -6466,11 +6469,8 @@ function renderTeamList(){
       machBtn.onclick = openAjoutMachineModal;
       listEl.appendChild(machBtn);
     }
-    const ordreBtn = document.createElement('button');
-    ordreBtn.className = 'add-item-btn';
-    ordreBtn.textContent = '↕ Changer l\'ordre des articles';
-    ordreBtn.onclick = () => { reorderMode = true; openIndex = null; renderList(); };
-    listEl.appendChild(ordreBtn);
+    // 4 déc. 2026 : l'ordre est maintenant automatique (pastille, puis alphabétique) :
+    // le bouton « Changer l'ordre des articles » n'aurait plus d'effet, il est retiré.
     if(isAdmin && estGrandEcran() && currentCat !== CAT_LISTE){
       const orgBtn = document.createElement('button');
       orgBtn.className = 'add-item-btn org-entree';
@@ -6531,14 +6531,14 @@ function renderTotalList(){
   ensureSectionsInit(currentCat, items);
   let anyVisible = false;
 
-  // Priorité en vue Total : pire priorité parmi toutes les équipes pour l'article
+  // Vue Total : la pire pastille parmi toutes les équipes (rouge, jaune, vert, aucune).
   const totalPrio = items.map((it, i) => {
-    if(it.header) return 2;
-    let best = 2;
+    if(it.header) return 3;
+    let best = 3;
     for(const t of teams){
       const st = (perTeamState[t.id] && perTeamState[t.id][currentCat]) || [];
       const s = etatVu(t.id, currentCat, i, st[i] || defaultItemState(it));
-      best = Math.min(best, itemPriority(it, s, currentCat));
+      best = Math.min(best, groupePastille(it, s, currentCat));
     }
     return best;
   });
@@ -6552,12 +6552,10 @@ function renderTotalList(){
       .map((e, idx) => ({
         e:{ it:e.it, i:e.i, header:false },
         idx,
-        rang: rangManuel(currentCat, e.i),
-        nom: (e.it.name||'').replace(/\n/g,' ')
+        nom: nomAffiche(currentCat, e.i) || (e.it.name||'').replace(/\n/g,' ')
       }))
       .sort((a, b) =>
         (totalPrio[a.e.i] - totalPrio[b.e.i]) ||
-        (a.rang - b.rang) ||
         a.nom.localeCompare(b.nom, 'fr', { sensitivity:'base', numeric:true }) ||
         (a.idx - b.idx))
       .forEach(x => orderedTotal.push(x.e));
